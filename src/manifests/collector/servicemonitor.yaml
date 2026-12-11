@@ -1,0 +1,25 @@
+# Scrape configuration for the ODTE Collector -- ServiceMonitor, not
+# annotations. See src/manifests/README.md "Scrape configuration: ServiceMonitor
+# vs annotations" for the full justification; short version: ktwin-operator's
+# own config/prometheus/monitor.yaml (fetched 02/09/2026) is already a
+# `kind: ServiceMonitor` for its own controller-manager metrics endpoint --
+# the platform this thesis extends already depends on the prometheus-operator
+# CRDs being installed, so ServiceMonitor is not a new dependency, and using
+# it here keeps one scrape-discovery convention across the whole platform
+# instead of introducing bare `prometheus.io/scrape` annotations as a second,
+# inconsistent mechanism alongside it.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: odte-collector
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: odte-collector
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: odte-collector
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s

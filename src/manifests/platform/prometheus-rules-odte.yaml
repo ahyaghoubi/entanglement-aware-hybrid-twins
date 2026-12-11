@@ -1,0 +1,248 @@
+# ODTE recording rules and alerts.
+# `kind: PrometheusRule` (monitoring.coreos.com/v1) for consistency with
+# ktwin-operator's own existing observability wiring, which already uses the
+# prometheus-operator CRDs (verified upstream:
+# config/prometheus/monitor.yaml is a `kind: ServiceMonitor`, fetched
+# 02/09/2026) -- see src/manifests/README.md for the fuller scrape-config
+# rationale shared with src/manifests/eac/ and src/manifests/collector/.
+#
+# Every expression below implements ADR-0005 §3 exactly:
+#   T(T_d, t, O) = increase(ktwin_observation_seconds_bucket{le=T_d}[t])
+#                  / increase(ktwin_observation_seconds_count[t])
+# with t = 5m (ADR-0005 Decision 3: "Window t = 5 min by default, the
+# paper's own running example"; also odte_collector/config.py's
+# DEFAULT_WINDOW_SECONDS = 300.0). All rules are scoped to
+# direction="pt_to_dt" -- docs/design.md: "On the monitoring-dominated Smart
+# City workload, ODTE_PT->DT is the primary controlled variable"; DT->PT
+# (Eqs. 7-11) is only built for the optional actuating showcase and its
+# raw per-action/heartbeat counts are NOT exported as separate Prometheus
+# metrics (only the collector's own in-process gauges
+# ktwin_reliability{direction="dt_to_pt"}/ktwin_availability{direction="dt_to_pt"}
+# are, per odte_collector/metrics.py) -- so a DT->PT recording rule cannot
+# be reconstructed from raw counters the way the PT->DT rules below can,
+# and is deliberately not attempted here.
+#
+# ==========================================================================
+# THE PER-TWIN `le` PITFALL -- read before adding a new interface
+# ==========================================================================
+# `le` is a Prometheus histogram bucket bound: a *label value*, not a
+# variable. A recording rule's `le="0.2"` selector is a literal baked into
+# that one rule. Because each Twin Interface has its OWN desired timeliness
+# T_d (odte_collector/config.py::TwinInterfaceConfig.desired_timeliness_td),
+# and ADR-0005 §3 requires T_d to be an EXACT histogram bucket boundary,
+# there is no single generic rule of the form
+#   increase(ktwin_observation_seconds_bucket{le="$td"}[5m]) / ...
+# that works "for all interfaces" -- PromQL recording rules have no
+# per-series templating, so "$td" cannot vary by the `twin_interface` label
+# within one rule. The tempting shortcut -- one rule filtered only by a
+# fixed `le=` value and grouped by `twin_interface`, relying on the READER
+# to know which `le` belongs to which interface -- is actively dangerous:
+# if two interfaces happen to share the same T_d (plausible; both draw from
+# the same odte_collector/config.py::DEFAULT_HISTOGRAM_BUCKETS list), that
+# one rule's result silently mixes both interfaces' bucket counts under
+# whatever grouping is applied, corrupting Eq. (4)'s per-twin semantics
+# without erroring. The only safe pattern is what this file does: ONE
+# recording rule PER interface, each with its own hardcoded `le=` equal to
+# that interface's configured T_d, mechanically generated from the same
+# `interfaces` map the ODTE Collector's ConfigMap declares (see
+# ../collector/configmap.yaml) -- and src/tests/test_manifests.py asserts
+# this file's `le` values equal that ConfigMap's `desired_timeliness_td`
+# values exactly, formatted via ktwin_common.promtext.format_bucket_bound
+# (so "2.0" vs "2" formatting drift is caught too).
+# ==========================================================================
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ktwin-odte-rules
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/part-of: ktwin-operator
+    app.kubernetes.io/component: odte-metrics
+spec:
+  groups:
+    # Fixed publisher cadence and T_d follow smart-city-cadence.json and ADR-0020.
+    - name: ktwin.odte.ngsi-ld-city-parkingspot
+      interval: 30s
+      rules:
+        # Eq. (4): T_d = 2.0s, derived from the declared 30s nominal period.
+        - record: ktwin:timeliness:ratio_5m
+          labels:
+            twin_interface: ngsi-ld-city-parkingspot
+          expr: |
+            increase(ktwin_observation_seconds_bucket{twin_interface="ngsi-ld-city-parkingspot",direction="pt_to_dt",le="2.0"}[5m])
+            / ignoring(le)
+            increase(ktwin_observation_seconds_count{twin_interface="ngsi-ld-city-parkingspot",direction="pt_to_dt"}[5m])
+        # Eq. (5): R = u_measured / u_expected, capped at 1. u_expected is
+        # this interface's nominal update rate in Hz: 1 / 30s = 0.0333... Hz
+        # (odte_collector/config.py::TwinInterfaceConfig.expected_update_rate_hz).
+        # This is an INDEPENDENT PromQL re-derivation of the same Eq. (5)
+        # the collector already computes in-process as the ktwin_reliability
+        # gauge -- kept as a cross-check per ADR-0009's validation
+        # requirement, not a replacement for it.
+        - record: ktwin:reliability:ratio_5m
+          labels:
+            twin_interface: ngsi-ld-city-parkingspot
+          expr: |
+            clamp_max(
+              rate(ktwin_observation_seconds_count{twin_interface="ngsi-ld-city-parkingspot",direction="pt_to_dt"}[5m]) / 0.03333333333333333,
+              1
+            )
+        # Eq. (6): A = 1 by definition for PT->DT ("no digital actions to be
+        # performed" -- ADR-0005). Written as `(rate(...) * 0) + 1` rather
+        # than a bare `vector(1)` so the series is labelled per-instance
+        # AND disappears whenever the interface has no observations in the
+        # window -- deliberately mirroring
+        # odte_collector/metrics.py::Metrics.set_or_clear's "clearing
+        # matters... a stale last-known value must not keep reporting as if
+        # it were current".
+        - record: ktwin:availability:pt_to_dt_5m
+          labels:
+            twin_interface: ngsi-ld-city-parkingspot
+          expr: |
+            (rate(ktwin_observation_seconds_count{twin_interface="ngsi-ld-city-parkingspot",direction="pt_to_dt"}[5m]) * 0) + 1
+        # Eq. (6): ODTE_PT->DT = T * R * A. All three inputs share the same
+        # label set (twin_interface, twin_instance, direction) after the
+        # `ignoring(le)` drop above, so this is a plain default
+        # one-to-one-matched product -- no `on()`/`ignoring()` needed here.
+        - record: ktwin:odte:pt_to_dt_5m
+          labels:
+            twin_interface: ngsi-ld-city-parkingspot
+          expr: |
+            ktwin:timeliness:ratio_5m{twin_interface="ngsi-ld-city-parkingspot"}
+            * ktwin:reliability:ratio_5m{twin_interface="ngsi-ld-city-parkingspot"}
+            * ktwin:availability:pt_to_dt_5m{twin_interface="ngsi-ld-city-parkingspot"}
+    - name: ktwin.odte.ngsi-ld-city-streetlight
+      interval: 30s
+      rules:
+        - record: ktwin:timeliness:ratio_5m
+          labels:
+            twin_interface: ngsi-ld-city-streetlight
+          expr: |
+            increase(ktwin_observation_seconds_bucket{twin_interface="ngsi-ld-city-streetlight",direction="pt_to_dt",le="1.0"}[5m])
+            / ignoring(le)
+            increase(ktwin_observation_seconds_count{twin_interface="ngsi-ld-city-streetlight",direction="pt_to_dt"}[5m])
+        - record: ktwin:reliability:ratio_5m
+          labels:
+            twin_interface: ngsi-ld-city-streetlight
+          expr: |
+            clamp_max(
+              rate(ktwin_observation_seconds_count{twin_interface="ngsi-ld-city-streetlight",direction="pt_to_dt"}[5m]) / 0.1,
+              1
+            )
+        - record: ktwin:availability:pt_to_dt_5m
+          labels:
+            twin_interface: ngsi-ld-city-streetlight
+          expr: |
+            (rate(ktwin_observation_seconds_count{twin_interface="ngsi-ld-city-streetlight",direction="pt_to_dt"}[5m]) * 0) + 1
+        - record: ktwin:odte:pt_to_dt_5m
+          labels:
+            twin_interface: ngsi-ld-city-streetlight
+          expr: |
+            ktwin:timeliness:ratio_5m{twin_interface="ngsi-ld-city-streetlight"}
+            * ktwin:reliability:ratio_5m{twin_interface="ngsi-ld-city-streetlight"}
+            * ktwin:availability:pt_to_dt_5m{twin_interface="ngsi-ld-city-streetlight"}
+    - name: ktwin.odte.ngsi-ld-city-device
+      interval: 30s
+      rules:
+        - record: ktwin:timeliness:ratio_5m
+          labels:
+            twin_interface: ngsi-ld-city-device
+          expr: |
+            increase(ktwin_observation_seconds_bucket{twin_interface="ngsi-ld-city-device",direction="pt_to_dt",le="1.0"}[5m])
+            / ignoring(le)
+            increase(ktwin_observation_seconds_count{twin_interface="ngsi-ld-city-device",direction="pt_to_dt"}[5m])
+        - record: ktwin:reliability:ratio_5m
+          labels:
+            twin_interface: ngsi-ld-city-device
+          expr: |
+            clamp_max(
+              rate(ktwin_observation_seconds_count{twin_interface="ngsi-ld-city-device",direction="pt_to_dt"}[5m]) / 0.1,
+              1
+            )
+        - record: ktwin:availability:pt_to_dt_5m
+          labels:
+            twin_interface: ngsi-ld-city-device
+          expr: |
+            (rate(ktwin_observation_seconds_count{twin_interface="ngsi-ld-city-device",direction="pt_to_dt"}[5m]) * 0) + 1
+        - record: ktwin:odte:pt_to_dt_5m
+          labels:
+            twin_interface: ngsi-ld-city-device
+          expr: |
+            ktwin:timeliness:ratio_5m{twin_interface="ngsi-ld-city-device"}
+            * ktwin:reliability:ratio_5m{twin_interface="ngsi-ld-city-device"}
+            * ktwin:availability:pt_to_dt_5m{twin_interface="ngsi-ld-city-device"}
+    # Optional interface-level aggregate (docs/design.md "Aggregation:
+    # instance -> interface -> system"; mirrors
+    # odte_collector/aggregate.py's own instance-to-interface view, which
+    # states in its module docstring that a real deployment computes this
+    # via PromQL avg()/min() over the per-instance ktwin_odte series -- this
+    # rule IS that avg(), kept separate from the per-instance rules above
+    # so a dashboard can use whichever granularity a panel needs).
+    - name: ktwin.odte.aggregates
+      interval: 30s
+      rules:
+        - record: ktwin:odte:pt_to_dt_interface_mean_5m
+          expr: avg by (twin_interface) (ktwin:odte:pt_to_dt_5m)
+        - record: ktwin:odte:pt_to_dt_interface_min_5m
+          expr: min by (twin_interface) (ktwin:odte:pt_to_dt_5m)
+    # Alerts: sustained sub-target ODTE, and collector staleness.
+    - name: ktwin.odte.alerts
+      rules:
+        # Sustained breach: threshold (0.95, illustrative) and duration
+        # (1m) chosen to match
+        # eac/knowledge.py::PolicyConfig.sustained_breach_seconds's default
+        # (60.0s since 05/10/2026, was 300.0s) -- the same "how long is too
+        # long" the EAC itself uses before switching a struggling serverless
+        # twin to microservice mode (eac/plan.py::_rule_switch_to_microservice),
+        # so this alert fires at roughly the same point the EAC would already
+        # be acting. It reads ODTE, while the EAC acts only on platform-side
+        # breaches, so it also fires for a silent source the EAC leaves alone.
+        - alert: KtwinOdteSustainedBelowTarget
+          expr: ktwin:odte:pt_to_dt_5m < 0.95
+          for: 1m
+          labels:
+            severity: warning
+            thesis_rq: RQ1
+            thesis_hypotheses: H2,H4
+          annotations:
+            summary: "ODTE_PT->DT for {{ $labels.twin_interface }} has been below target for 5m+"
+            description: >-
+              ktwin:odte:pt_to_dt_5m={{ $value }} for twin_interface=
+              {{ $labels.twin_interface }}, twin_instance=
+              {{ $labels.twin_instance }}. See ADR-0005 and
+              docs/evaluation.md's H4 metric ("fraction of time ODTE >=
+              target under degradation").
+        # Process-down staleness: the collector itself is unreachable.
+        - alert: KtwinOdteCollectorDown
+          expr: up{job="odte-collector"} == 0
+          for: 2m
+          labels:
+            severity: critical
+            thesis_rq: RQ1
+          annotations:
+            summary: "ODTE Collector target is down"
+            description: >-
+              Prometheus cannot scrape the odte-collector job; every ODTE
+              series will go stale next (ADR-0009 Consequences: "an
+              in-memory collector loses its window on restart").
+        # Sample-level staleness: the collector is up but its last
+        # ktwin_odte sample is old -- threshold (90s) matches
+        # eac/knowledge.py::PolicyConfig.staleness_seconds's default
+        # exactly, and the same check eac/analyse.py::_staleness performs
+        # in Python (age > config.staleness_seconds), so this alert and the
+        # EAC's own fail-safe ("stale metrics; holding current state") fire
+        # at the same point.
+        - alert: KtwinOdteMetricsStale
+          expr: (time() - timestamp(ktwin_odte{direction="pt_to_dt"})) > 90
+          for: 1m
+          labels:
+            severity: warning
+            thesis_rq: RQ1
+          annotations:
+            summary: "ktwin_odte sample for {{ $labels.twin_interface }} is stale"
+            description: >-
+              Last ktwin_odte sample for twin_interface=
+              {{ $labels.twin_interface }} is more than 90s old. The EAC's
+              own eac/plan.py fail-safe rule ("stale metrics ...; holding
+              current state") will have already suspended action-taking for
+              this interface by the time this fires.

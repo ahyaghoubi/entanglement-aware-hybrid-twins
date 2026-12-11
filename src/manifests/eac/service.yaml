@@ -1,0 +1,17 @@
+# Fronts the EAC's /metrics endpoint (eac/__main__.py: `serve([metrics_route(...)],
+# port=args.port)`, default 8081). The EAC has no other HTTP surface -- it
+# is a periodic poller (ADR-0013), not a request-driven service.
+apiVersion: v1
+kind: Service
+metadata:
+  name: eac
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: eac
+spec:
+  selector:
+    app.kubernetes.io/name: eac
+  ports:
+    - name: http-metrics
+      port: 8081
+      targetPort: 8081

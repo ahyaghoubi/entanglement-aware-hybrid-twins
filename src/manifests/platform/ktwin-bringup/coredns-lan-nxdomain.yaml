@@ -1,0 +1,27 @@
+# Answer the `lan` search domain locally, so in-cluster lookups never wait on
+# an upstream that drops those queries.
+#
+# Why this exists (bring-up-log.md, 26/09/2026, second reboot test): the
+# measurement machine's DHCP hands out `search lan`, and kubelet copies the
+# host's search list into every pod. With ndots:5, a lookup such as
+# autoscaler.knative-serving.svc.cluster.local is also tried as
+# `<name>.lan`, which CoreDNS forwards upstream. Both LAN resolvers
+# (10.255.255.254, 10.10.10.10) drop `.lan` queries without answering, so
+# each lookup stalls on timeouts, and Knative's activator never connected
+# to its autoscaler after the reboot: the readiness gate held the campaign.
+# Nothing in this cluster resolves a `.lan` name, so NXDOMAIN is correct.
+#
+# k3s's CoreDNS imports /etc/coredns/custom/*.server from this ConfigMap.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: coredns-custom
+  namespace: kube-system
+data:
+  lan.server: |
+    lan:53 {
+        errors
+        template ANY ANY {
+            rcode NXDOMAIN
+        }
+    }

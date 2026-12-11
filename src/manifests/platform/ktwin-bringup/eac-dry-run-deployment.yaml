@@ -1,0 +1,101 @@
+# A --dry-run variant of ../../eac/deployment.yaml, for Tier 2 item 9 of
+# docs/bring-up-sprint.md: "EAC in --dry-run against the live cluster --
+# real Prometheus, real RabbitMQ, logging the actions it would take."
+#
+# NOT a replacement for ../../eac/deployment.yaml: that file is deliberately
+# the real-cluster (non-dry-run) render, its own header comment says so
+# explicitly ("`--dry-run` is DELIBERATELY NOT passed here: this is the
+# real-cluster render"), and is what Tier 3 item 11 ("EAC live, closing the
+# loop" -- milestone M2) will use once the operator understands
+# executionMode. Applying THAT file as-is now, before any of this has been
+# verified, would let the EAC issue real PATCH requests
+# (spec.executionMode, spec.placementPolicy.tier, ScaledObject replica
+# bounds) against the six real Twin Interfaces this bring-up already has
+# running -- exactly what --dry-run exists to avoid. `--dry-run` uses
+# `DryRunExecutor` INSTEAD OF the Kubernetes API entirely (confirmed via
+# `python3 -m eac --help`), so this variant cannot mutate anything on the
+# cluster regardless of what its Monitor step observes.
+#
+# Everything else (image, config volume, ports, probes, security context,
+# resource requests) is identical to ../../eac/deployment.yaml; only
+# `args` gains `--dry-run` and the image points at this bring-up's locally
+# built tag. Apply this instead of ../../eac/deployment.yaml for Tier 2;
+# switch to the real file, unmodified, for Tier 3/M2.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eac
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: eac
+    app.kubernetes.io/part-of: ktwin-operator
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: eac
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: eac
+    spec:
+      serviceAccountName: eac
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: eac
+          image: dev.local/ktwin-thesis/eac:0.1.0
+          imagePullPolicy: IfNotPresent
+          args: ["-m", "eac", "--config", "/etc/eac/config.json", "--port", "8081", "--dry-run"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http-metrics
+              containerPort: 8081
+          env:
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: RABBITMQ_MANAGEMENT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-default-user
+                  key: username
+            - name: RABBITMQ_MANAGEMENT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-default-user
+                  key: password
+          volumeMounts:
+            - name: config
+              mountPath: /etc/eac
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "250m"
+              memory: "128Mi"
+      volumes:
+        - name: config
+          configMap:
+            name: eac-config

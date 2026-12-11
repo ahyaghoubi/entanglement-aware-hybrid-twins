@@ -1,0 +1,10 @@
+{
+  "source_commit": "fc29a27c20ec03f4f9f647638e356976646bee08",
+  "status": "thesis-controlled fixed publisher schedule; upstream publishers use variable windows",
+  "td_rule": "largest collector histogram boundary not exceeding nominal_period_seconds / 10",
+  "interfaces": {
+    "ngsi-ld-city-parkingspot": {"nominal_period_seconds": 30, "payload": {"status": "free"}},
+    "ngsi-ld-city-streetlight": {"nominal_period_seconds": 60, "payload": {"powerState": "on"}},
+    "ngsi-ld-city-device": {"nominal_period_seconds": 60, "payload": {"batteryLevel": 90, "measurementFrequency": 15}}
+  }
+}

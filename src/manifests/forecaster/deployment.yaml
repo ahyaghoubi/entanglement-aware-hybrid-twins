@@ -1,0 +1,88 @@
+# Forecaster Deployment. Single replica by construction, same category of
+# reason as collector/deployment.yaml: ForecasterEngine holds its observed
+# series and burst-guard state in memory (forecaster/server.py's
+# `self._observations`), so more than one replica would each fit an
+# independent model off an independent, incomplete slice of observations
+# and answer /forecast inconsistently depending on which pod a caller (or
+# KEDA's metrics-api scaler) happened to hit -- not a scale-out-later
+# concern, a correctness property of the current design.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forecaster
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: forecaster
+    app.kubernetes.io/part-of: ktwin-operator
+spec:
+  replicas: 1
+  strategy:
+    # Recreate, not RollingUpdate: same reasoning as the collector -- two
+    # forecaster pods briefly overlapping during a rolling update would
+    # split /observations POSTs (and KEDA's scaler reads) across two
+    # independent in-memory models.
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: forecaster
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: forecaster
+    spec:
+      serviceAccountName: forecaster
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: forecaster
+          # Built from the repo-root Dockerfile (`docker build --build-arg
+          # PACKAGE=forecaster`), same dev.local convention as every other
+          # locally-built image in this repo -- see
+          # src/manifests/collector/deployment.yaml's own comment and
+          # docs/bring-up-log.md. Still needs a real registry
+          # (ghcr.io/<real-owner>/thesis-forecaster) beyond laptop bring-up.
+          image: dev.local/ktwin-thesis/forecaster:0.1.0
+          imagePullPolicy: IfNotPresent
+          # Campaign 2 (05/10/2026): one declared interface, fed by the EAC
+          # every 15 s tick with the interface queue's publish rate
+          # (campaign 1's forecaster was never fed, so it never forecast).
+          # ADR-0033: seasonal naive with a season of 28 steps, the
+          # capacity-burst scenario's declared 420 s burst spacing (disclosed:
+          # supplied, not learnt), because the forecaster restarts every run
+          # and Holt-Winters needs two seasons before its first forecast; a
+          # 120 s horizon, the longest the EAC acts on, about one switch.
+          args: ["-m", "forecaster", "--interface", "ngsi-ld-city-parkingspot",
+                 "--step-seconds", "15", "--horizon-steps", "8",
+                 "--model", "seasonal_naive", "--season", "28"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8082
+          env:
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8082
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8082
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"

@@ -1,0 +1,37 @@
+# Wires the RabbitMQ cluster into Knative Eventing as the "ktwin" Broker --
+# the object every Twin Interface's Trigger, and (later) this thesis's own
+# ODTE Collector, attaches to (ADR-0009). Naming (`rabbitmq-broker-config`,
+# Broker `ktwin`) matches upstream ktwin-operator's own
+# hack/brokers/rabbitmq-broker/2-rabbitmq-config.yaml and
+# 3-rabbitmq-broker.yaml exactly, so DTD files and this thesis's own
+# manifests that assume broker "ktwin" need no changes.
+#
+# Requires the current eventing-rabbitmq release already applied first
+# (knative-v1.22.1's rabbitmq-broker.yaml -- see versions.env's
+# EVENTING_RABBITMQ_VERSION and docs/bring-up-log.md; NOT upstream
+# ktwin-operator's own hack script, which pins the org-renamed
+# knative-sandbox/eventing-rabbitmq v1.9.1 with 2023 image digests).
+#
+# Apply order: after rabbitmq-cluster.yaml and rabbitmq-mqtt-user.yaml.
+apiVersion: eventing.knative.dev/v1alpha1
+kind: RabbitmqBrokerConfig
+metadata:
+  name: rabbitmq-broker-config
+  namespace: ktwin
+spec:
+  rabbitmqClusterReference:
+    name: rabbitmq
+  queueType: quorum
+---
+apiVersion: eventing.knative.dev/v1
+kind: Broker
+metadata:
+  name: ktwin
+  namespace: ktwin
+  annotations:
+    eventing.knative.dev/broker.class: RabbitMQBroker
+spec:
+  config:
+    apiVersion: eventing.knative.dev/v1alpha1
+    kind: RabbitmqBrokerConfig
+    name: rabbitmq-broker-config

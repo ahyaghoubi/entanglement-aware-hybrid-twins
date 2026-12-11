@@ -1,0 +1,20 @@
+{
+  "note": "Contingent queue-path replay configuration. The rate file below is synthetic; a pinned Huawei private-cloud source slice and measured capacity scale are required before a campaign. See experiments/traces/README.md.",
+  "scenario_ref": "smart-city-5n-diurnal-replay",
+  "profile": {
+    "type": "trace_replay",
+    "trace_source": "huawei-private-requests-second-2023",
+    "compression": "24h->24min",
+    "rate_file": "experiments/configs/emqtt-bench/diurnal-rate-placeholder.json",
+    "duration_seconds": 1440
+  },
+  "broker_host": "rabbitmq.ktwin.svc.cluster.local",
+  "broker_port": 1883,
+  "topic_template": "ktwin/real/{twin_interface}/ngsi-ld-city-parkingspot-%i",
+  "qos": 1,
+  "payload_bytes": 256,
+  "doc_ref": "docs/evaluation.md#load-generation--benchmarking-tooling",
+  "payload": {
+    "status": "free"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "note": "Rate-controlled MQTT publisher invocation parameters for the queue path, burst shape. See experiments/configs/emqtt-bench/steady-ramp.json for the general schema note.",
+  "scenario_ref": "smart-city-5n-burst",
+  "profile": {
+    "type": "burst",
+    "baseline_rate_hz": 20.0,
+    "burst_rate_hz": 160.0,
+    "burst_duration_seconds": 30,
+    "burst_count": 4,
+    "shape": "step",
+    "duration_seconds": 900
+  },
+  "broker_host": "rabbitmq.ktwin.svc.cluster.local",
+  "broker_port": 1883,
+  "topic_template": "ktwin/real/{twin_interface}/ngsi-ld-city-parkingspot-%i",
+  "qos": 1,
+  "payload_bytes": 256,
+  "doc_ref": "docs/evaluation.md#load-generation--benchmarking-tooling",
+  "payload": {
+    "status": "free"
+  }
+}

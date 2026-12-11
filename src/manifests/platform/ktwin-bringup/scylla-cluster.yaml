@@ -1,0 +1,31 @@
+# Minimal local event-store database. Based on the Scylla Operator v1.22.0
+# example, with local-path storage and no dedicated-node affinity for k3d.
+apiVersion: scylla.scylladb.com/v1
+kind: ScyllaCluster
+metadata:
+  name: scylla
+  namespace: ktwin
+spec:
+  agentVersion: 3.12.0@sha256:c06331ed0ba69e2ae128d39e97915643661e7a69991a5831ff6c24e4379a7e3d
+  version: 2026.2.5
+  developerMode: true
+  automaticOrphanedNodeCleanup: true
+  datacenter:
+    name: us-east-1
+    racks:
+      - name: us-east-1a
+        members: 1
+        storage:
+          capacity: 1Gi
+          storageClassName: local-path
+        # Campaign 2 (ADR-0030): limit raised from 1 to 2 CPUs. During
+        # campaign 1's 80 Hz bursts Scylla reached 0.8-1.05 cores against a
+        # 1-core limit, a shared component close to saturation in every arm;
+        # campaign 2 needs the twins, not the store, to be the bottleneck.
+        resources:
+          requests:
+            cpu: 10m
+            memory: 100Mi
+          limits:
+            cpu: 2
+            memory: 1Gi

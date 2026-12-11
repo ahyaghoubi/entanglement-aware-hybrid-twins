@@ -1,0 +1,50 @@
+{
+  "version": 5,
+  "note": "Campaign 4 (ADR-0038, ADR-0039, ADR-0040). Shared twin CPU budget scenario: ours-rule, ktwin-vanilla, serverless-tuned and all-microservice, 20 runs each (campaign 3's n, from within-cell variance, never from effect sizes). Negative control (campaign 3's sustained-overload scenario, no budget): ours-rule and ktwin-vanilla, 10 runs each. Fixed n, no adaptive rounds, complete ABBA blocks. Plan v5.",
+  "repetition_policy": {
+    "minimum_per_cell": 20,
+    "minimum_per_scenario": {
+      "smart-city-1n-shared-budget": 20,
+      "smart-city-1n-sustained-overload": 10
+    },
+    "adaptive": false,
+    "doc_ref": "docs/decisions/ADR-0040-campaign-4-shared-twin-cpu-budget.md"
+  },
+  "interleaving": {
+    "pattern": "ABBA",
+    "scenario_rotation": true,
+    "description": "As campaigns 2 and 3: forward then reversed within each block, one arrival seed per block."
+  },
+  "cells": [
+    {
+      "id": "smart-city-1n-shared-budget__ours-rule",
+      "system": "ours-rule",
+      "scenario": "smart-city-1n-shared-budget"
+    },
+    {
+      "id": "smart-city-1n-shared-budget__ktwin-vanilla",
+      "system": "ktwin-vanilla",
+      "scenario": "smart-city-1n-shared-budget"
+    },
+    {
+      "id": "smart-city-1n-shared-budget__serverless-tuned",
+      "system": "serverless-tuned",
+      "scenario": "smart-city-1n-shared-budget"
+    },
+    {
+      "id": "smart-city-1n-shared-budget__all-microservice",
+      "system": "all-microservice",
+      "scenario": "smart-city-1n-shared-budget"
+    },
+    {
+      "id": "smart-city-1n-sustained-overload__ours-rule",
+      "system": "ours-rule",
+      "scenario": "smart-city-1n-sustained-overload"
+    },
+    {
+      "id": "smart-city-1n-sustained-overload__ktwin-vanilla",
+      "system": "ktwin-vanilla",
+      "scenario": "smart-city-1n-sustained-overload"
+    }
+  ]
+}

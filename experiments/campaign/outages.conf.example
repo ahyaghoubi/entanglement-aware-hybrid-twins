@@ -1,0 +1,6 @@
+# /etc/thesis-outages.conf -- announced power cuts (experiments/harness/outages.py).
+# Re-read before every run, so add cuts as they are announced. Times are in
+# the zone named here, NOT the machine's own clock (which runs on UTC+2).
+TIMEZONE Asia/Tehran
+# DD/MM/YYYY HH:MM-HH:MM     an end before the start means the next day
+# 27/09/2026 14:00-16:00

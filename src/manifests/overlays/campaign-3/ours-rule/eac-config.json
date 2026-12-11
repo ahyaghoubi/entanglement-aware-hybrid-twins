@@ -1,0 +1,80 @@
+{
+  "interfaces": {
+    "ngsi-ld-city-parkingspot": {
+      "odte_target": 0.95,
+      "desired_timeliness_td": 2.0,
+      "min_replicas": 1,
+      "max_replicas": 10,
+      "latency_critical": false,
+      "allowed_modes": [
+        "serverless",
+        "microservice"
+      ],
+      "queue_name": "ktwin.ngsi-ld-city-parkingspot.{broker_uid}",
+      "queue_vhost": "/",
+      "initial_mode": "serverless",
+      "initial_tier": "cloud",
+      "capacity_hz": 14.7
+    },
+    "ngsi-ld-city-streetlight": {
+      "odte_target": 0.95,
+      "desired_timeliness_td": 1.0,
+      "min_replicas": 1,
+      "max_replicas": 10,
+      "latency_critical": false,
+      "allowed_modes": [
+        "serverless",
+        "microservice"
+      ],
+      "queue_name": "ktwin.ngsi-ld-city-streetlight.{broker_uid}",
+      "queue_vhost": "/",
+      "initial_mode": "serverless",
+      "initial_tier": "cloud"
+    },
+    "ngsi-ld-city-device": {
+      "odte_target": 0.95,
+      "desired_timeliness_td": 1.0,
+      "min_replicas": 1,
+      "max_replicas": 10,
+      "latency_critical": false,
+      "allowed_modes": [
+        "serverless",
+        "microservice"
+      ],
+      "queue_name": "ktwin.ngsi-ld-city-device.{broker_uid}",
+      "queue_vhost": "/",
+      "initial_mode": "serverless",
+      "initial_tier": "cloud"
+    }
+  },
+  "graph": {
+    "ngsi-ld-city-parkingspot": [],
+    "ngsi-ld-city-streetlight": [],
+    "ngsi-ld-city-device": []
+  },
+  "policy": {
+    "placement_enabled": false,
+    "forecast_enabled": false
+  },
+  "prometheus": {
+    "base_url": "http://prometheus-operated.ktwin.svc.cluster.local:9090"
+  },
+  "rabbitmq": {
+    "base_url": "http://rabbitmq.ktwin.svc.cluster.local:15672",
+    "username_env": "RABBITMQ_MANAGEMENT_USERNAME",
+    "password_env": "RABBITMQ_MANAGEMENT_PASSWORD"
+  },
+  "forecaster": {
+    "base_url": "http://forecaster.ktwin.svc.cluster.local:8082"
+  },
+  "kubernetes": {
+    "namespace": "ktwin",
+    "api": {
+      "twin_interface_group": "dtd.ktwin",
+      "twin_interface_version": "v0",
+      "twin_interface_plural": "twininterfaces"
+    }
+  },
+  "period_seconds": 15,
+  "jitter_seconds": 3
+}

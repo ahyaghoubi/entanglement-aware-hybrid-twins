@@ -1,0 +1,71 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "entanglement-aware-hybrid-twins"
+version = "1.0.0"
+description = "Entanglement-aware hybrid serverless and microservice execution for KTWIN digital twins"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Amirhossein Yaghoubi" }]
+keywords = [
+    "digital twin",
+    "serverless",
+    "microservices",
+    "kubernetes",
+    "knative",
+    "keda",
+    "entanglement",
+    "ODTE",
+]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: System :: Distributed Computing",
+]
+
+# Runtime dependencies are deliberately EMPTY. Every component (ODTE Collector,
+# EAC, forecaster, twin services, experiment harness, analysis pipeline) is
+# standard-library only, so the artefact still runs on a bare interpreter years
+# from now, with no package index reachable (ADR-0013).
+dependencies = []
+
+[project.optional-dependencies]
+# Test-only extras. `pyyaml` parses the manifests in the consistency tests;
+# `scipy` is used solely as an independent cross-check of the hand-implemented
+# statistics (the tests skip cleanly when it is absent).
+dev = ["pytest>=7.4", "pyyaml>=6.0", "scipy>=1.10"]
+
+[project.urls]
+Repository = "https://github.com/ahyaghoubi/entanglement-aware-hybrid-twins"
+Documentation = "https://github.com/ahyaghoubi/entanglement-aware-hybrid-twins/tree/main/docs"
+Issues = "https://github.com/ahyaghoubi/entanglement-aware-hybrid-twins/issues"
+
+[project.scripts]
+ktwin-odte-collector = "odte_collector.__main__:main"
+ktwin-eac = "eac.__main__:main"
+ktwin-forecaster = "forecaster.__main__:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["ktwin_common*", "odte_collector*", "eac*", "forecaster*", "twin_services*"]
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+# Both source roots are on the path: `src` for the platform packages, and
+# `experiments` for the `analysis` and `harness` packages.
+pythonpath = ["src", "experiments"]
+testpaths = ["src/tests", "experiments/tests"]
+addopts = "-q --strict-markers"
+filterwarnings = ["error", "default::DeprecationWarning"]

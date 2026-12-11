@@ -1,0 +1,21 @@
+# Fronts the forecaster's HTTP surface (forecaster/server.py routes:
+# GET /metrics/arrival-rate for KEDA's metrics-api scaler, GET /forecast
+# for the EAC, POST /observations to feed it, GET /metrics-prom for
+# Prometheus). Name and port are load-bearing: src/manifests/eac/configmap.yaml
+# hardcodes "http://forecaster.ktwin.svc.cluster.local:8082" as the EAC's
+# forecaster.base_url, and eac/monitor.py's ForecasterClient defaults to
+# GET /forecast against it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: forecaster
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: forecaster
+spec:
+  selector:
+    app.kubernetes.io/name: forecaster
+  ports:
+    - name: http
+      port: 8082
+      targetPort: 8082

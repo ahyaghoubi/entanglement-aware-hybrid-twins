@@ -1,0 +1,232 @@
+# Standalone CustomResourceDefinition: the THESIS DELTA to the Twin Interface
+# CRD, not the full upstream schema.
+#
+# Verified upstream identity (see src/manifests/README.md "CRD group
+# verification" for the full trail; re-verify this file matches on the day
+# ktwin-operator is actually cloned, P1):
+#   apiVersion: dtd.ktwin/v0, kind: TwinInterface, plural: twininterfaces
+#   Source: github.com/Open-Digital-Twin/ktwin-operator, path
+#   api/dtd/v0/groupversion_info.go ("+groupName=dtd.ktwin", Version: "v0") and
+#   config/crd/bases/dtd.ktwin_twininterfaces.yaml, fetched 02/09/2026.
+#   This is NOT the working assumption `ktwin.dev/v1` that
+#   src/eac/execute.py::K8sApiConfig currently hard-codes as its default —
+#   that default is STALE and must be corrected by whoever patches the EAC
+#   (out of scope for this package; see the manifests README's prominent
+#   note).
+#
+# Why "standalone" and not a full copy of upstream's CRD: the real
+# `config/crd/bases/dtd.ktwin_twininterfaces.yaml` is ~575 KB of generated
+# OpenAPI (it embeds the full recursive DTDL property/command/relationship/
+# schema tree from api/dtd/v0/twininterface_types.go). Reproducing that here,
+# by hand, without the Go toolchain to regenerate it (ADR-0013: no compiler in
+# this authoring environment) would drift from upstream truth rather than
+# pin it. This file instead models ONLY the fields this thesis adds, as a
+# self-contained CRD that documents their exact shape and validation; the
+# existing DTDL-derived fields are represented by a single
+# `x-kubernetes-preserve-unknown-fields: true` escape hatch on `spec` and
+# `status` so this document is honest about what it does and does not cover.
+# Use `twininterface-crd-patch.yaml` (a kustomize strategic-merge fragment)
+# to actually graft these fields onto the real upstream base once it is
+# cloned in P1 — see src/manifests/README.md "Which CRD file to use when".
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: twininterfaces.dtd.ktwin
+  labels:
+    app.kubernetes.io/part-of: ktwin-operator
+    app.kubernetes.io/managed-by: thesis-fork
+spec:
+  group: dtd.ktwin
+  names:
+    kind: TwinInterface
+    listKind: TwinInterfaceList
+    plural: twininterfaces
+    singular: twininterface
+  scope: Namespaced
+  versions:
+    - name: v0
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      schema:
+        openAPIV3Schema:
+          type: object
+          # The real schema has `spec.id`, `.displayName`, `.properties`,
+          # `.commands`, `.relationships`, `.telemetries`, `.eventStore`,
+          # `.service` etc. (api/dtd/v0/twininterface_types.go); this document
+          # does not model them, hence the escape hatch below rather than a
+          # (false) claim of completeness.
+          properties:
+            spec:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+              properties:
+                # docs/design.md "Hybrid execution model": serverless = Knative
+                # Service (scale-to-zero); microservice = plain Deployment
+                # (always-on); auto = the EAC decides via ADR-0004's
+                # blue/green swap. Mirrors eac/knowledge.py's
+                # `_ALLOWED_MODE_VALUES` plus the CRD-only `auto` value (the
+                # EAC's Knowledge model only ever *commands* serverless or
+                # microservice — "auto" is a spec-level instruction to let it
+                # choose, never a value the EAC itself writes back).
+                executionMode:
+                  type: string
+                  enum: ["serverless", "microservice", "auto"]
+                  default: serverless
+                # Bounded-grace-period drain strategy (src/operator_patch/README.md
+                # Sec 3 steps 5-6, Sec 7's flagged P1 decision): how long the
+                # operator waits between a mode-switch cut-over and deleting
+                # the old form. Unset uses the operator's own
+                # DefaultDrainGracePeriodSeconds -- a placeholder, NOT a
+                # measured dispatcher p99 (docs/decisions/ADR-0015-where-the-campaign-runs.md: no
+                # Linux x86-64 measurement machine has been available yet);
+                # override this once a real p99 is measured.
+                drainGracePeriodSeconds:
+                  type: integer
+                  format: int32
+                  minimum: 0
+                # Which of src/manifests/render/'s three KEDA ScaledObject
+                # variants a microservice-mode Twin Interface is rendered
+                # with (src/operator_patch/README.md Sec 9). ADDED
+                # 12/09/2026: until then the operator could only render the
+                # reactive queue-length one, so two of the comparison arms
+                # in experiments/matrix/systems.json
+                # (`keda-reactive-strongest`, `ours-predictive`) could not
+                # be deployed at all -- a second ScaledObject applied
+                # alongside the operator's own would mean two KEDA-owned
+                # HPAs on one Deployment, which ADR-0004 forbids. Selected
+                # by the campaign's overlay, never written by the EAC.
+                scalingPolicy:
+                  type: string
+                  enum: ["queue-length", "drain-time", "forecast"]
+                  default: queue-length
+                # docs/design.md "Per-twin targets" / ADR-0005 Decision 4: T_d
+                # and the ODTE setpoint are declared per twin from its nominal
+                # update period, not tuned to flatter the system.
+                odteTargets:
+                  type: object
+                  properties:
+                    odteTarget:
+                      description: >-
+                        Setpoint for ktwin_odte{direction="pt_to_dt"}
+                        (ADR-0005 Eq. 6). Mirrors
+                        eac/knowledge.py::InterfaceTargets.odte_target's own
+                        (0, 1] bound.
+                      type: number
+                      minimum: 0
+                      exclusiveMinimum: true
+                      maximum: 1
+                    desiredTimelinessSeconds:
+                      description: >-
+                        T_d (ADR-0005 Eq. 4). NOTE (pitfall, deliberately not
+                        CEL-enforced here): the ODTE Collector
+                        (odte_collector/config.py::CollectorConfig) requires
+                        T_d to be an *exact* Prometheus histogram bucket
+                        boundary in its own `histogram_buckets` config. A CRD
+                        CEL rule cannot see that sibling resource's config, so
+                        this constraint is enforced by the collector at load
+                        time (fail-fast ConfigError), not by this schema —
+                        stated here so the gap is documented, not silently
+                        assumed away.
+                      type: number
+                      minimum: 0
+                      exclusiveMinimum: true
+                  required: ["odteTarget", "desiredTimelinessSeconds"]
+                # docs/design.md D3 / ADR-0010: the scaled-back cloud-to-edge
+                # placement action, one action, behind a flag
+                # (eac/knowledge.py::PolicyConfig.placement_enabled) and
+                # eac/plan.py::_rule_placement_edge, which only ever proposes
+                # tier=edge for a latency-critical interface.
+                placementPolicy:
+                  type: object
+                  properties:
+                    tier:
+                      type: string
+                      enum: ["cloud", "edge"]
+                      default: cloud
+                    latencyCritical:
+                      type: boolean
+                      default: false
+                  x-kubernetes-validations:
+                    # Real safety rule, not a restated `enum`/`minimum`: the
+                    # only code path that ever sets tier=edge
+                    # (eac/plan.py::_rule_placement_edge) requires
+                    # latency_critical to already be true as its own
+                    # precondition ("if not config.placement_enabled or not
+                    # targets.latency_critical: return None"). An edge
+                    # placement on a non-latency-critical interface is
+                    # therefore always either a hand-edit that bypassed the
+                    # controller or state drift, and is rejected at admission
+                    # rather than discovered later. This is the ONE CEL rule
+                    # in this schema — see the README for why other tempting
+                    # cross-field rules were deliberately left out.
+                    - rule: "self.tier != 'edge' || self.latencyCritical == true"
+                      message: >-
+                        placementPolicy.tier may only be 'edge' when
+                        latencyCritical is true (eac/plan.py's
+                        _rule_placement_edge never places a non-latency-
+                        critical interface at the edge)
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+              properties:
+                # The mode the operator has actually rendered (as opposed to
+                # spec.executionMode's *requested* mode, which may be "auto").
+                # Enum matches eac/knowledge.py's _ALLOWED_MODE_VALUES exactly
+                # -- "auto" never appears here because something concrete is
+                # always running.
+                observedExecutionMode:
+                  type: string
+                  enum: ["serverless", "microservice"]
+                # RFC 3339 timestamp of the last completed blue/green swap
+                # (ADR-0004 "Mode switch = blue/green swap behind a durable
+                # buffer"); read by the EAC's mode_switch_min_interval_seconds
+                # cooldown check (eac/knowledge.py::InterfaceState /
+                # eac/plan.py's `_cooldown_ok`) to avoid flapping.
+                lastModeSwitchTime:
+                  type: string
+                  format: date-time
+                # The execution mode whose objects are still pending removal
+                # after a mode switch (Sec 3 steps 5-6) -- empty when no
+                # drain is pending. Same enum and same reason as
+                # observedExecutionMode: never "auto".
+                drainMode:
+                  type: string
+                  enum: ["serverless", "microservice"]
+                # Standard Kubernetes Conditions pattern (metav1.Condition),
+                # so `kubectl get twininterface -o wide` and status-aware
+                # tooling work the normal way; not a thesis-specific shape.
+                conditions:
+                  type: array
+                  x-kubernetes-list-type: map
+                  x-kubernetes-list-map-keys: ["type"]
+                  items:
+                    type: object
+                    required: ["type", "status"]
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                        enum: ["True", "False", "Unknown"]
+                      reason:
+                        type: string
+                      message:
+                        type: string
+                      lastTransitionTime:
+                        type: string
+                        format: date-time
+      additionalPrinterColumns:
+        - name: Mode
+          type: string
+          jsonPath: .spec.executionMode
+        - name: Observed
+          type: string
+          jsonPath: .status.observedExecutionMode
+        - name: Tier
+          type: string
+          jsonPath: .spec.placementPolicy.tier
+        - name: Draining
+          type: string
+          jsonPath: .status.drainMode

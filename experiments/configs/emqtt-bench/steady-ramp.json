@@ -1,0 +1,20 @@
+{
+  "note": "Rate-controlled MQTT publisher invocation parameters for the queue path (docs/evaluation.md 'Load generation & benchmarking tooling': 'publish to RabbitMQ open-loop at fixed rates (KTWIN's MQTT device publishers; emqtt-bench for rate-controlled MQTT load) and let KEDA scale consumers'). Read by experiments/configs/emqtt-bench/invoke.sh via CommandRunner.",
+  "scenario_ref": "smart-city-1n-steady-ramp / smart-city-5n-steady-ramp",
+  "profile": {
+    "type": "ramp",
+    "start_rate_hz": 5.0,
+    "end_rate_hz": 40.0,
+    "shape": "linear",
+    "duration_seconds": 900
+  },
+  "broker_host": "rabbitmq.ktwin.svc.cluster.local",
+  "broker_port": 1883,
+  "topic_template": "ktwin/real/{twin_interface}/ngsi-ld-city-parkingspot-%i",
+  "qos": 1,
+  "payload_bytes": 256,
+  "doc_ref": "docs/evaluation.md#load-generation--benchmarking-tooling",
+  "payload": {
+    "status": "free"
+  }
+}

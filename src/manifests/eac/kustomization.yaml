@@ -1,0 +1,23 @@
+# The entanglement-aware controller as a reusable kustomize base.
+#
+# Included ONLY by the `ours-*` overlays. Every baseline arm deploys no EAC
+# at all -- not an EAC with its rules disabled: an EAC that is running is an
+# EAC whose own CPU and memory land in the SUT's cpuset, and
+# docs/evaluation.md reports controller overhead separately precisely so
+# that "Ours" is never credited with a saving its own controller consumed.
+# A baseline that quietly carried the controller's cost would understate
+# exactly that.
+#
+# `configmap.yaml` is deliberately EXCLUDED: each overlay generates its own
+# from its own `eac-config.json`, since the policy (rule vs predictive,
+# placement on or off) is the substance of what distinguishes the two
+# `ours-*` arms.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ktwin
+resources:
+  - serviceaccount.yaml
+  - rbac.yaml
+  - deployment.yaml
+  - service.yaml
+  - servicemonitor.yaml

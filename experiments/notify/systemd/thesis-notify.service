@@ -1,0 +1,17 @@
+# Campaign progress notifications (experiments/notify/campaign_notify.py).
+# Install: copy this and thesis-notify.timer to /etc/systemd/system/, write
+# /etc/thesis-notify.conf (see experiments/notify/README.md), then
+#   systemctl daemon-reload && systemctl enable --now thesis-notify.timer
+# Root because the harness runs as root and its run records are root-owned.
+[Unit]
+Description=Thesis campaign progress notifications (ntfy or Bale)
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/softwarelab/work/masterthesis
+Environment=PYTHONPATH=experiments
+ExecStart=/usr/bin/python3 -m notify.campaign_notify
+# Keep it off the cluster's cores (ADR-0021), like tailscaled.
+AllowedCPUs=0-3
+Nice=10

@@ -1,0 +1,30 @@
+{
+  "id": "manufacturing-machine-twin",
+  "label": "Manufacturing actuating twin (D4 showcase)",
+  "showcase": true,
+  "baseline_comparable": false,
+  "neighbourhoods": 0,
+  "instances_per_neighbourhood": {"machine-twin": 1},
+  "time_compression": {"real_hours": 24, "compressed_minutes": 24, "ratio": "24h->24min"},
+  "twin_interfaces": [
+    {
+      "name": "machine-twin-state",
+      "direction": "pt_to_dt",
+      "nominal_update_period_seconds": 2,
+      "desired_timeliness_td_seconds": 2,
+      "showcase": true,
+      "doc_ref": "ADR-0005 Eqs 1-6; ADR-0007 item 2"
+    },
+    {
+      "name": "machine-twin-command",
+      "direction": "dt_to_pt",
+      "nominal_update_period_seconds": null,
+      "desired_timeliness_td_seconds": 1,
+      "heartbeat_period_seconds": 5,
+      "showcase": true,
+      "doc_ref": "ADR-0005 Eqs 7-11 (per-action T_d, heartbeat-based A); ADR-0007 item 2; ADR-0008 item 2"
+    }
+  ],
+  "note": "Not part of the baseline comparison (ADR-0006 item 3, ADR-0007 item 3): reported as a separate single-system DT->PT measurement-fidelity demonstration only, never as an Ours-vs-baselines result -- 'showcase': true and 'baseline_comparable': false exist precisely so this cannot leak into baseline aggregates by accident. Update periods are nominal placeholders (a strict, but illustrative, machine control-loop period), not derived from a real PLC/machine spec.",
+  "doc_ref": "docs/decisions/ADR-0007-use-case.md"
+}

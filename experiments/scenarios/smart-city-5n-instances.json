@@ -1,0 +1,2381 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-parkingspot-001",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-parkingspot",
+        "twinInstanceRelationships": [
+          {
+            "name": "refOffStreetParking",
+            "interface": "ngsi-ld-city-offstreetparking",
+            "instance": "ngsi-ld-city-offstreetparking-001"
+          },
+          {
+            "name": "refdevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-001",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-001"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-006",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-006"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-007",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-007"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-008",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-008"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-009",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-009"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-010",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-010"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-001",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-006",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-007",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-008",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-009",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-010",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-offstreetparking-001",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-offstreetparking",
+        "twinInstanceRelationships": [
+          {
+            "name": "refParkingSpot",
+            "interface": "ngsi-ld-city-parkingspot",
+            "instance": "ngsi-ld-city-parkingspot-001"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-device-001",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-device",
+        "twinInstanceRelationships": []
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "s4city-city-neighborhood-001",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "s4city-city-neighborhood",
+        "twinInstanceRelationships": []
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-parkingspot-001-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-parkingspot",
+        "twinInstanceRelationships": [
+          {
+            "name": "refOffStreetParking",
+            "interface": "ngsi-ld-city-offstreetparking",
+            "instance": "ngsi-ld-city-offstreetparking-001-nb002"
+          },
+          {
+            "name": "refdevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-001-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb002"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-001-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-002-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb002"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-002-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-003-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb002"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-003-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-004-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb002"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-004-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-005-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb002"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-005-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-006-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb002"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-006-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-007-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb002"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-007-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-008-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb002"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-008-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-009-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb002"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-009-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-010-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb002"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-010-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-001-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-002-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-003-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-004-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-005-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-006-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-007-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-008-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-009-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-010-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-offstreetparking-001-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-offstreetparking",
+        "twinInstanceRelationships": [
+          {
+            "name": "refParkingSpot",
+            "interface": "ngsi-ld-city-parkingspot",
+            "instance": "ngsi-ld-city-parkingspot-001-nb002"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-device-001-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-device",
+        "twinInstanceRelationships": []
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "s4city-city-neighborhood-001-nb002",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "s4city-city-neighborhood",
+        "twinInstanceRelationships": []
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-parkingspot-001-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-parkingspot",
+        "twinInstanceRelationships": [
+          {
+            "name": "refOffStreetParking",
+            "interface": "ngsi-ld-city-offstreetparking",
+            "instance": "ngsi-ld-city-offstreetparking-001-nb003"
+          },
+          {
+            "name": "refdevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-001-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb003"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-001-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-002-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb003"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-002-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-003-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb003"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-003-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-004-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb003"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-004-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-005-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb003"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-005-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-006-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb003"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-006-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-007-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb003"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-007-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-008-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb003"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-008-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-009-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb003"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-009-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-010-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb003"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-010-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-001-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-002-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-003-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-004-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-005-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-006-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-007-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-008-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-009-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-010-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-offstreetparking-001-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-offstreetparking",
+        "twinInstanceRelationships": [
+          {
+            "name": "refParkingSpot",
+            "interface": "ngsi-ld-city-parkingspot",
+            "instance": "ngsi-ld-city-parkingspot-001-nb003"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-device-001-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-device",
+        "twinInstanceRelationships": []
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "s4city-city-neighborhood-001-nb003",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "s4city-city-neighborhood",
+        "twinInstanceRelationships": []
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-parkingspot-001-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-parkingspot",
+        "twinInstanceRelationships": [
+          {
+            "name": "refOffStreetParking",
+            "interface": "ngsi-ld-city-offstreetparking",
+            "instance": "ngsi-ld-city-offstreetparking-001-nb004"
+          },
+          {
+            "name": "refdevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-001-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb004"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-001-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-002-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb004"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-002-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-003-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb004"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-003-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-004-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb004"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-004-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-005-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb004"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-005-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-006-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb004"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-006-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-007-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb004"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-007-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-008-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb004"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-008-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-009-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb004"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-009-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-010-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb004"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-010-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-001-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-002-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-003-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-004-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-005-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-006-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-007-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-008-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-009-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-010-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-offstreetparking-001-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-offstreetparking",
+        "twinInstanceRelationships": [
+          {
+            "name": "refParkingSpot",
+            "interface": "ngsi-ld-city-parkingspot",
+            "instance": "ngsi-ld-city-parkingspot-001-nb004"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-device-001-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-device",
+        "twinInstanceRelationships": []
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "s4city-city-neighborhood-001-nb004",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "s4city-city-neighborhood",
+        "twinInstanceRelationships": []
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-parkingspot-001-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-parkingspot",
+        "twinInstanceRelationships": [
+          {
+            "name": "refOffStreetParking",
+            "interface": "ngsi-ld-city-offstreetparking",
+            "instance": "ngsi-ld-city-offstreetparking-001-nb005"
+          },
+          {
+            "name": "refdevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-001-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb005"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-001-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-002-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb005"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-002-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-003-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb005"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-003-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-004-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb005"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-004-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-005-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb005"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-005-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-006-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb005"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-006-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-007-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb005"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-007-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-008-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb005"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-008-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-009-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb005"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-009-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "city-pole-010-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "city-pole",
+        "twinInstanceRelationships": [
+          {
+            "name": "refNeighborhood",
+            "interface": "s4city-city-neighborhood",
+            "instance": "s4city-city-neighborhood-001-nb005"
+          },
+          {
+            "name": "refStreetlight",
+            "interface": "ngsi-ld-city-streetlight",
+            "instance": "ngsi-ld-city-streetlight-010-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-001-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-002-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-003-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-004-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-005-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-006-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-007-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-008-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-009-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-streetlight-010-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-streetlight",
+        "twinInstanceRelationships": [
+          {
+            "name": "refDevice",
+            "interface": "ngsi-ld-city-device",
+            "instance": "ngsi-ld-city-device-001-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-offstreetparking-001-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-offstreetparking",
+        "twinInstanceRelationships": [
+          {
+            "name": "refParkingSpot",
+            "interface": "ngsi-ld-city-parkingspot",
+            "instance": "ngsi-ld-city-parkingspot-001-nb005"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "ngsi-ld-city-device-001-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "ngsi-ld-city-device",
+        "twinInstanceRelationships": []
+      }
+    },
+    {
+      "apiVersion": "dtd.ktwin/v0",
+      "kind": "TwinInstance",
+      "metadata": {
+        "name": "s4city-city-neighborhood-001-nb005",
+        "namespace": "ktwin"
+      },
+      "spec": {
+        "interface": "s4city-city-neighborhood",
+        "twinInstanceRelationships": []
+      }
+    }
+  ]
+}

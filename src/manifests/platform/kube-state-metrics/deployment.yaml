@@ -1,0 +1,93 @@
+# Why it exists (ADR-0029): reaction time counts the DESIRED replicas of the
+# current arm's twin Deployments (Knative creates one per revision; the
+# microservice form has its own), instead of pods matched by name, which in
+# campaign 1 also matched the previous arm's terminating pods and Knative's
+# churn. kube_pod_labels lets cost and reaction queries join pods to their
+# Twin Interface by label.
+#
+# Campaign 4 (ADR-0039 Decision 3) adds what the EAC's "serverless exhausted"
+# test reads (src/eac/monitor.py): kube_pod_status_unschedulable (a twin pod
+# the scheduler cannot place) and kube_resourcequota (quota headroom; KSM
+# exports no Events, so a quota rejection is observed as no headroom), which
+# needs the resourcequotas resource and its list/watch in rbac.yaml.
+#
+# Only the metrics the campaigns read are exported (--metric-allowlist), and
+# only three labels are copied onto kube_*_labels, so the series count stays
+# small and nothing unexpected reaches Prometheus.
+#
+# Campaign 4 (docs/campaign-4-findings.md items 27, 62; harness/campaign4.py)
+# adds: kube_pod_created and kube_pod_status_ready (pod starts and an
+# unbiased creation-to-Ready time, counting pods created and removed inside
+# a window), kube_pod_status_phase, kube_pod_start_time,
+# kube_pod_deletion_timestamp and kube_pod_container_status_restarts_total
+# (churn context), kube_deployment_metadata_generation,
+# kube_deployment_status_observed_generation and
+# kube_deployment_status_replicas (dispatcher rollouts, cutover),
+# kube_replicaset_created and kube_replicaset_owner (dispatcher ReplicaSets
+# created in a window) and kube_resourcequota (quota used vs hard), with the
+# `replicasets` and `resourcequotas` resources and their RBAC. Requests were
+# already exported. NOT YET APPLIED to any cluster: a platform change, so it
+# needs the author's sign-off before `kubectl apply -k`.
+#
+# Runs in `ktwin`, where Prometheus already discovers ServiceMonitors. Its CPU
+# therefore lands in campaign 1's namespace cost_proxy, like Prometheus's own;
+# campaign 2's twin_cpu_seconds does not include it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kube-state-metrics
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: kube-state-metrics
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kube-state-metrics
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kube-state-metrics
+    spec:
+      serviceAccountName: kube-state-metrics
+      nodeSelector:
+        ktwin-node: core
+      containers:
+        - name: kube-state-metrics
+          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.19.1
+          imagePullPolicy: IfNotPresent
+          args:
+            - --resources=pods,deployments,replicasets,resourcequotas
+            - --metric-allowlist=kube_deployment_spec_replicas,kube_deployment_status_replicas_ready,kube_deployment_labels,kube_pod_labels,kube_pod_info,kube_pod_container_resource_requests,kube_pod_container_resource_limits,kube_pod_created,kube_pod_status_ready,kube_pod_status_phase,kube_pod_start_time,kube_pod_deletion_timestamp,kube_pod_container_status_restarts_total,kube_deployment_metadata_generation,kube_deployment_status_observed_generation,kube_deployment_status_replicas,kube_replicaset_created,kube_replicaset_owner,kube_pod_status_unschedulable,kube_resourcequota
+            - --metric-labels-allowlist=pods=[serving.knative.dev/service,ktwin/twin-interface,app],deployments=[serving.knative.dev/service,ktwin/twin-interface,app]
+            - --port=8080
+            - --telemetry-port=8081
+          ports:
+            - name: http-metrics
+              containerPort: 8080
+            - name: telemetry
+              containerPort: 8081
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65534
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8081
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: 8080
+            periodSeconds: 20

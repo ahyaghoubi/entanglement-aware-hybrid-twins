@@ -1,0 +1,19 @@
+diff --git a/golang/pkg/ktwin/ktwingraph/ktwingraph.go b/golang/pkg/ktwin/ktwingraph/ktwingraph.go
+index 46b3950..2977ddb 100644
+--- a/golang/pkg/ktwin/ktwingraph/ktwingraph.go
++++ b/golang/pkg/ktwin/ktwingraph/ktwingraph.go
+@@ -21,7 +21,13 @@ func LoadTwinGraphByInterfaces(twinInterfaces []string) (ktwin.TwinGraph, error)
+ 		if err != nil {
+ 			logger.Error("Error getting Twin Graph instance", err)
+ 		}
+-		ktwinGraphList = append(ktwinGraphList, ktwinGraph.TwinInstancesGraph...)
++		// getTwinGraphInstance returns (nil, nil) on a 404 -- the normal
++		// response for any instance with no graph data cached yet, not an
++		// exceptional case -- so this nil check is required on every call,
++		// not just the error path above.
++		if ktwinGraph != nil {
++			ktwinGraphList = append(ktwinGraphList, ktwinGraph.TwinInstancesGraph...)
++		}
+ 	}
+ 
+ 	if len(ktwinGraphList) == 0 {

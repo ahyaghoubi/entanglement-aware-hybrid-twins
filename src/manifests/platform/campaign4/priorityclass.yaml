@@ -1,0 +1,25 @@
+# Campaign 4's twin PriorityClass (ADR-0040 Decision 1). Every Twin
+# Interface's pods carry it, in both forms, through
+# spec.service.priorityClassName (operator patch 0010; set by the campaign-4
+# overlay profile, src/manifests/overlays/systems.py TWIN_PRIORITY_CLASS), and
+# the optional CPU budget (src/manifests/overlays/components/cpu-budget/) is a
+# ResourceQuota scoped to it, so the budget counts twin pods and not the
+# platform sharing the namespace.
+#
+# Value 0, the same as a pod with no class, and preemptionPolicy Never: the
+# class exists to be counted, not to change scheduling order or evict
+# anything. Not the global default, so nothing outside the twins picks it up.
+#
+# Platform configuration: applied only by deploy-campaign4.sh's optional
+# section (CAMPAIGN4_BUDGET=1), with the author's sign-off.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: ktwin-twin
+  labels:
+    app.kubernetes.io/part-of: ktwin-thesis
+    thesis/component: cpu-budget
+value: 0
+globalDefault: false
+preemptionPolicy: Never
+description: "Twin Interface pods (both execution forms) counted by campaign 4's CPU budget ResourceQuota; ADR-0040 Decision 1. Value 0, never preempts."

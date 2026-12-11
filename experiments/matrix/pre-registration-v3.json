@@ -1,0 +1,344 @@
+{
+  "$comment": "REGISTERED 24/10/2026. Plan version 3 for campaign 2 (ADR-0031), binding from this commit. git_sha_at_registration is the commit holding these criteria unchanged, after the capacity pilot (05/10/2026) fixed the scenario rates and the ADR-0035 rehearsal (06/10/2026) passed, and before the first campaign 2 run; the registration commit only sets these two fields. Margins, thresholds, reference arms and the primary arm are v2's; v2 (pre-registration.json) stays unchanged for campaign 1.",
+  "version": 3,
+  "registered_on": "24/10/2026",
+  "git_sha_at_registration": "7e1d167354af78a6e20de487d2080c6c33a18206",
+  "resamples": 10000,
+  "notes": "See docs/campaign-2-plan.md and ADR-0031. Campaigns 1 and 2 are never pooled.",
+  "criteria": [
+    {
+      "id": "MC-positive-control-latency-v3",
+      "hypothesis": "manipulation_check",
+      "kind": "manipulation_check",
+      "metric": "e2e_latency_ms_p95",
+      "direction": "lower_is_better",
+      "treatment": "over-provisioned",
+      "reference": "under-provisioned",
+      "scenarios": [
+        "smart-city-1n-capacity-burst"
+      ],
+      "margin": 0.8,
+      "status": "confirmatory",
+      "rationale": "Positive control (ADR-0031). Campaign 1's under- and over-provisioned tied on every metric, so nothing it compared could be evidence. If eight replicas are not clearly faster than one under the burst workload, the workload cannot tell arms apart and every criterion depending on this check is reported not testable rather than passed or failed.",
+      "contrast": "ratio"
+    },
+    {
+      "id": "MC-positive-control-odte-v3",
+      "hypothesis": "manipulation_check",
+      "kind": "manipulation_check",
+      "metric": "odte_ge_target_fraction",
+      "direction": "higher_is_better",
+      "treatment": "over-provisioned",
+      "reference": "under-provisioned",
+      "scenarios": [
+        "smart-city-1n-capacity-burst"
+      ],
+      "margin": 0.8,
+      "status": "confirmatory",
+      "rationale": "Positive control on H4's own metric: the completion-based ODTE must respond to capacity. Campaign 1's collector ran parallel to the twins and could not, which is why its H4 effect sizes measured noise around a single value.",
+      "contrast": "ratio"
+    },
+    {
+      "id": "MC-placebo-reaction-v3",
+      "hypothesis": "manipulation_check",
+      "kind": "threshold",
+      "metric": "reaction_censored",
+      "direction": "higher_is_better",
+      "treatment": "over-provisioned",
+      "reference": null,
+      "scenarios": [
+        "smart-city-1n-capacity-burst"
+      ],
+      "margin": 1.0,
+      "status": "confirmatory",
+      "rationale": "Placebo for the reaction observable: a fixed-replica arm never changes its desired replicas, so every run must be censored. Campaign 1's pod-count observable credited fixed arms with 'reactions' (terminating pods of the previous arm); if the new one does too, H2's reaction criterion is not testable.",
+      "contrast": "ratio"
+    },
+    {
+      "id": "H1-latency-p95-non-inferiority-v3",
+      "hypothesis": "H1_performance",
+      "kind": "non_inferiority",
+      "metric": "e2e_latency_ms_p95",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "over-provisioned",
+      "scenarios": [
+        "smart-city-1n-capacity-burst"
+      ],
+      "margin": 1.5,
+      "status": "confirmatory",
+      "depends_on": [
+        "MC-positive-control-latency-v3",
+        "MC-positive-control-odte-v3"
+      ],
+      "rationale": "v2's H1 latency criterion with its registered margin (ADR-0017) on end-to-end latency to twin completion. v2 measured the broker ingress, which the twins are not on. The scenario is campaign 2's burst workload; campaign 2 has no steady ramp.",
+      "contrast": "ratio"
+    },
+    {
+      "id": "H1-throughput-non-inferiority-v3",
+      "hypothesis": "H1_performance",
+      "kind": "non_inferiority",
+      "metric": "completion_ratio",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-capacity-burst"
+      ],
+      "margin": 1.05,
+      "status": "confirmatory",
+      "depends_on": [
+        "MC-positive-control-latency-v3",
+        "MC-positive-control-odte-v3"
+      ],
+      "rationale": "v2's throughput criterion and margin on the share of published events the twins completed. v2's throughput was the open-loop offered rate, equal in every arm by construction; under open-loop load, what can differ is how much of it the system finishes.",
+      "contrast": "ratio"
+    },
+    {
+      "id": "H1-cost-proxy-non-inferiority-v3",
+      "hypothesis": "H1_performance",
+      "kind": "non_inferiority",
+      "metric": "twin_cpu_seconds",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-capacity-burst"
+      ],
+      "margin": 1.1,
+      "status": "confirmatory",
+      "depends_on": [
+        "MC-positive-control-latency-v3",
+        "MC-positive-control-odte-v3"
+      ],
+      "rationale": "v2's cost criterion and margin on the CPU of the twin path including Knative, Kourier and KEDA. v2's cost_proxy was all of namespace ktwin (about 42% Scylla) and left out the platform overheads that differ between arms; cost_proxy is kept as an exploratory criterion.",
+      "contrast": "ratio"
+    },
+    {
+      "id": "H2-zero-manual-interventions-v3",
+      "hypothesis": "H2_adaptability",
+      "kind": "threshold",
+      "metric": "manual_interventions",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": null,
+      "scenarios": [
+        "smart-city-1n-work-degradation"
+      ],
+      "margin": 0,
+      "status": "confirmatory",
+      "rationale": "v2's criterion, now counting out-of-band writes from managedFields as well as the operator log, so it can fail; v2's could not (0 in every arm). Named on the degradation scenario, where adaptation is needed.",
+      "contrast": "ratio"
+    },
+    {
+      "id": "H2-reaction-time-beats-strongest-reactive-v3",
+      "hypothesis": "H2_adaptability",
+      "kind": "superiority",
+      "metric": "reaction_time_s",
+      "direction": "lower_is_better",
+      "treatment": "ours-predictive",
+      "reference": "keda-reactive-strongest",
+      "scenarios": [
+        "smart-city-1n-capacity-burst",
+        "smart-city-1n-work-degradation"
+      ],
+      "margin": 0.56,
+      "status": "confirmatory",
+      "scenario_combination": "intersection_union",
+      "censoring": {
+        "flag_metric": "reaction_censored",
+        "horizon_seconds": {
+          "smart-city-1n-capacity-burst": 150,
+          "smart-city-1n-work-degradation": 240
+        }
+      },
+      "depends_on": [
+        "MC-positive-control-latency-v3",
+        "MC-positive-control-odte-v3",
+        "MC-placebo-reaction-v3"
+      ],
+      "rationale": "v2's criterion and threshold on desired-replica reaction time, with no-reaction runs ranked worst at the registered horizon (Gehan-type) instead of dropped, which flattered the arm that reacted least. Every scenario must pass (intersection-union).",
+      "contrast": "ratio"
+    },
+    {
+      "id": "H3-zero-manual-tuning-actions-v3",
+      "hypothesis": "H3_deployment_efficiency",
+      "kind": "threshold",
+      "metric": "manual_tuning_actions",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": null,
+      "scenarios": [
+        "smart-city-1n-capacity-burst"
+      ],
+      "margin": 0,
+      "status": "confirmatory",
+      "rationale": "v2's criterion unchanged, counted under ADR-0028's corrected rule.",
+      "contrast": "ratio"
+    },
+    {
+      "id": "H3-cold-start-to-serving-time-v3",
+      "hypothesis": "H3_deployment_efficiency",
+      "kind": "non_inferiority",
+      "metric": "cold_start_to_serving_time",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-low-duty"
+      ],
+      "margin": 1.0,
+      "status": "exploratory",
+      "rationale": "Exploratory as in v2, on the low-duty scenario, where scale-to-zero and cold starts occur.",
+      "contrast": "ratio"
+    },
+    {
+      "id": "H4-odte-above-target-vs-vanilla-v3",
+      "hypothesis": "H4_odte",
+      "kind": "superiority",
+      "metric": "odte_ge_target_fraction",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-capacity-burst",
+        "smart-city-1n-work-degradation"
+      ],
+      "margin": 0.64,
+      "status": "confirmatory",
+      "scenario_combination": "intersection_union",
+      "depends_on": [
+        "MC-positive-control-latency-v3",
+        "MC-positive-control-odte-v3"
+      ],
+      "rationale": "v2's central criterion and threshold on completion-based ODTE (ADR-0029), measured after the twin. Every scenario must pass.",
+      "contrast": "ratio"
+    },
+    {
+      "id": "H4-odte-above-target-vs-strongest-reactive-v3",
+      "hypothesis": "H4_odte",
+      "kind": "superiority",
+      "metric": "odte_ge_target_fraction",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": "keda-reactive-strongest",
+      "scenarios": [
+        "smart-city-1n-capacity-burst",
+        "smart-city-1n-work-degradation"
+      ],
+      "margin": 0.56,
+      "status": "confirmatory",
+      "scenario_combination": "intersection_union",
+      "depends_on": [
+        "MC-positive-control-latency-v3",
+        "MC-positive-control-odte-v3"
+      ],
+      "rationale": "As above against the strongest reactive autoscaler, with v2's threshold.",
+      "contrast": "ratio"
+    },
+    {
+      "id": "H4-odte-low-duty-vs-vanilla-v3",
+      "hypothesis": "H4_odte",
+      "kind": "superiority",
+      "metric": "odte_ge_target_fraction",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-low-duty"
+      ],
+      "margin": 0.64,
+      "status": "exploratory",
+      "depends_on": [
+        "MC-positive-control-latency-v3",
+        "MC-positive-control-odte-v3"
+      ],
+      "rationale": "Added 05/10/2026, after the functional rehearsal and before registration (ADR-0034), and disclosed as such. The low-duty scenario is where scale-to-zero cold starts occur, the weakness the hybrid exists for. Exploratory, not added to the confirmatory H4 criteria: under their intersection-union rule it would only add a scenario that must also pass, and changing that rule would move a goalpost. Same margin as the confirmatory H4 criterion against vanilla.",
+      "contrast": "ratio"
+    },
+    {
+      "id": "H5-cpu-seconds-per-event-vs-always-on-v3",
+      "hypothesis": "H5_sustainability",
+      "kind": "superiority",
+      "metric": "twin_cpu_seconds_per_event",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "all-microservice",
+      "scenarios": [
+        "smart-city-1n-capacity-burst",
+        "smart-city-1n-low-duty"
+      ],
+      "margin": 0.64,
+      "status": "confirmatory",
+      "scenario_combination": "intersection_union",
+      "rationale": "v2's criterion and threshold on twin-path CPU per completed event. The burst scenario is kept (dropping it would move the goalposts) and the low-duty scenario is added, the regime where scale-to-zero can pay. Both must pass; at steady load the honest expectation is a tie at best.",
+      "contrast": "ratio"
+    },
+    {
+      "id": "H5-joules-per-event-vs-always-on-v3",
+      "hypothesis": "H5_sustainability",
+      "kind": "superiority",
+      "metric": "joules_per_event",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "all-microservice",
+      "scenarios": [
+        "smart-city-1n-capacity-burst",
+        "smart-city-1n-low-duty"
+      ],
+      "margin": 0.56,
+      "status": "exploratory",
+      "scenario_combination": "intersection_union",
+      "rationale": "Exploratory as in v2; whole-host RAPL energy per event.",
+      "contrast": "ratio"
+    },
+    {
+      "id": "H1-cost-proxy-namespace-v3",
+      "hypothesis": "H1_performance",
+      "kind": "non_inferiority",
+      "metric": "cost_proxy",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-capacity-burst"
+      ],
+      "margin": 1.1,
+      "status": "exploratory",
+      "rationale": "Campaign 1's namespace CPU, kept for continuity only; the confirmatory cost is twin_cpu_seconds.",
+      "contrast": "ratio"
+    },
+    {
+      "id": "NC-dropout-odte-v3",
+      "hypothesis": "H4_odte",
+      "kind": "non_inferiority",
+      "metric": "odte_ge_target_fraction",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-dropout-control"
+      ],
+      "margin": 0.02,
+      "contrast": "difference",
+      "status": "exploratory",
+      "rationale": "Negative control: a source-side drop-out that no platform lever fixes; the hybrid should score no worse than vanilla by more than 0.02. One-sided, exploratory."
+    },
+    {
+      "id": "RQ4-odte-latency-critical-at-edge-v3",
+      "hypothesis": "H4_odte",
+      "kind": "superiority",
+      "metric": "odte_ge_target_fraction",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-edge-latency-loss"
+      ],
+      "margin": 0.56,
+      "status": "exploratory",
+      "rationale": "Carried over from v2 unchanged and exploratory; no edge tier exists, so it has no runs (RQ4 open).",
+      "contrast": "ratio"
+    }
+  ]
+}

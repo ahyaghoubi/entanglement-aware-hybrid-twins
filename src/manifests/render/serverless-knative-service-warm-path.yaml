@@ -1,0 +1,77 @@
+# GOLDEN MANIFEST -- conformance target, not applied to any cluster.
+#
+# Warm-path variant of serverless-knative-service.yaml: cold-start relief for
+# hot/critical twins via `min-scale>=1` (docs/design.md D2: "cold-start
+# relief via min-scale>=1 warm paths for hot/critical twins"). This file is
+# BYTE-FOR-BYTE IDENTICAL to serverless-knative-service.yaml except for the
+# single `autoscaling.knative.dev/min-scale` annotation value ("1" instead
+# of "0") -- src/tests/test_manifests.py asserts exactly that: parse both,
+# remove that one annotation key from each, and diff the rest.
+#
+# Serves the same RQ2/H1/H3/H4 as the cold variant; the *pair* is what makes
+# the cold-start-relief comparison possible (H4: "pre-scaling / mode
+# switching -> smaller o -> higher T -> higher ODTE", docs/design.md).
+#
+# RECONCILED 03/09/2026 alongside serverless-knative-service.yaml -- see
+# that file's header for why `nodeSelector` and the three extra env vars
+# were added (and why a pod-level `securityContext` was added, then removed
+# again after a real cluster's Knative admission webhook rejected it); both
+# stay identical between the pair by construction, so the "differs only in
+# min-scale" invariant this file's own comment describes is unaffected.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: airq
+  namespace: ktwin
+  labels:
+    ktwin/twin-interface: airq
+    thesis/execution-mode: serverless
+  annotations:
+    thesis/rq: "RQ2"
+    thesis/hypotheses: "H1,H3,H4"
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/class: "kpa.autoscaling.knative.dev"
+        # The ONLY difference from serverless-knative-service.yaml: never
+        # scale to zero, so a request never pays the cold-start component of
+        # ADR-0005 Eq. (2)'s o_i.
+        autoscaling.knative.dev/min-scale: "1"
+        autoscaling.knative.dev/max-scale: "10"
+        autoscaling.knative.dev/target: "50"
+        autoscaling.knative.dev/metric: "concurrency"
+    spec:
+      timeoutSeconds: 30
+      nodeSelector:
+        tier: cloud
+      containers:
+        - name: airq
+          image: ghcr.io/OWNER/thesis-twin-services/airq:0.1.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http1
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: TWIN_INTERFACE
+              value: "airq"
+            - name: ODTE_COLLECTOR_URL
+              value: "http://odte-collector.ktwin.svc.cluster.local:8080"
+            - name: KTWIN_BROKER
+              value: "http://broker-ingress.knative-eventing.svc.cluster.local/ktwin/ktwin"
+            - name: KTWIN_EVENT_STORE
+              value: "https://event-store.ktwin.example.com"
+            - name: KTWIN_GRAPH_URL
+              value: "http://ktwin-graph-store.ktwin.svc.cluster.local/api/v1/twin-graph"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"

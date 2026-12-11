@@ -1,0 +1,39 @@
+# GOLDEN MANIFEST -- conformance target, not applied to any cluster.
+#
+# Plain ClusterIP Service fronting microservice-deployment.yaml. Needed
+# because, unlike a Knative Service, a bare Deployment has no built-in
+# routing object -- this is the "+ Service" half of docs/design.md's
+# "microservice = plain Deployment + Service (always-on, no cold start)".
+#
+# Name "airq-microservice", not bare "airq" -- FOUND AND FIXED 11/09/2026:
+# Knative Serving's own Route reconciler creates and owns a "placeholder"
+# v1/Service under the bare Twin Interface name for its own routing, so a
+# microservice-mode Service sharing that same bare name collided with it
+# the moment both forms existed together (the dual-run window this fork's
+# own blue-green swap deliberately creates) -- confirmed live, the Knative
+# Service's Ready condition flipped to "False/NotOwned: There is an
+# existing placeholder Service ... that we do not own". The Trigger's
+# subscriber Ref follows this same name in microservice mode
+# (pkg/event.go::GetTwinInterfaceTrigger); the Deployment keeps the bare
+# name, since only a plain v1/Service collides with Knative's placeholder.
+# Knative resolves a plain Service subscriber to a bare hostname. The
+# RabbitMQ dispatcher dials port 80, so this Service also exposes 80 and
+# forwards it to the application's declared port 8080.
+apiVersion: v1
+kind: Service
+metadata:
+  name: airq-microservice
+  namespace: ktwin
+  labels:
+    ktwin/twin-interface: airq
+    thesis/execution-mode: microservice
+spec:
+  selector:
+    ktwin/twin-interface: airq
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+    - name: trigger-http
+      port: 80
+      targetPort: 8080

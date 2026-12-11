@@ -1,0 +1,1123 @@
+diff --git a/api/dtd/v0/twininterface_types.go b/api/dtd/v0/twininterface_types.go
+index 87b91d9..b0a2c73 100644
+--- a/api/dtd/v0/twininterface_types.go
++++ b/api/dtd/v0/twininterface_types.go
+@@ -103,6 +103,30 @@ type TwinInterfaceSpec struct {
+ 
+ 	// +optional
+ 	PlacementPolicy *PlacementPolicy `json:"placementPolicy,omitempty"`
++
++	// Which KEDA trigger set a microservice-mode Twin Interface scales on
++	// (src/operator_patch/README.md Sec 9). src/manifests/render/ has
++	// carried three ScaledObject variants since before this fork existed --
++	// the reactive queue-length one, the ExpectedQueueConsumptionTime
++	// "reactive-strongest" baseline and the forecast/predictive one -- all
++	// three sharing the same object name, because they are alternate
++	// renderings of one logical object and never simultaneous. Until
++	// 12/09/2026 the operator could only ever render the first, so the
++	// `keda-reactive-strongest` and `ours-predictive` arms of
++	// experiments/matrix/systems.json had no way to exist at all: a second
++	// ScaledObject applied by hand alongside the operator's own would mean
++	// two HPAs on one Deployment, which ADR-0004 forbids outright.
++	//
++	// This field is deliberately NOT something the EAC ever writes: it
++	// selects which comparison arm a deployment *is*, fixed for the
++	// duration of a run by the campaign's own overlay
++	// (src/manifests/overlays/), not a control action. eac/plan.py emits
++	// no action that touches it.
++	//
++	// +kubebuilder:validation:Enum=queue-length;drain-time;forecast
++	// +kubebuilder:default=queue-length
++	// +optional
++	ScalingPolicy ScalingPolicy `json:"scalingPolicy,omitempty"`
+ }
+ 
+ type ExecutionMode string
+@@ -113,6 +137,30 @@ const (
+ 	ExecutionModeAuto         ExecutionMode = "auto"
+ )
+ 
++// ScalingPolicy names one of the three KEDA trigger sets specified by
++// src/manifests/render/'s ScaledObject golden files.
++type ScalingPolicy string
++
++const (
++	// ScalingPolicyQueueLength: the reactive AMQP QueueLength trigger
++	// (microservice-scaledobject.yaml). The default, and the floor every
++	// other policy builds on.
++	ScalingPolicyQueueLength ScalingPolicy = "queue-length"
++
++	// ScalingPolicyDrainTime: KEDA's own ExpectedQueueConsumptionTime mode
++	// (drain-time-scaledobject.yaml). This is a BASELINE, not part of the
++	// system under test -- docs/evaluation.md Baselines #5, "the predictive
++	// layer must beat KEDA's strongest built-in policy, not a bare
++	// queue-length strawman".
++	ScalingPolicyDrainTime ScalingPolicy = "drain-time"
++
++	// ScalingPolicyForecast: the queue-length floor PLUS a metrics-api
++	// trigger reading the forecaster (forecast-scaledobject.yaml). KEDA
++	// scales on the largest result across triggers, so the forecast can
++	// only ever pre-scale out sooner, never pull below the reactive floor.
++	ScalingPolicyForecast ScalingPolicy = "forecast"
++)
++
+ // DefaultDrainGracePeriodSeconds is a placeholder, NOT a measured dispatcher
+ // p99 (src/operator_patch/README.md Sec 7; docs/decisions/ADR-0015.md -- no
+ // Linux x86-64 measurement machine has been available yet to measure one
+diff --git a/config/crd/bases/dtd.ktwin_twininterfaces.yaml b/config/crd/bases/dtd.ktwin_twininterfaces.yaml
+index 72edfd0..1cf4f37 100644
+--- a/config/crd/bases/dtd.ktwin_twininterfaces.yaml
++++ b/config/crd/bases/dtd.ktwin_twininterfaces.yaml
+@@ -410,6 +410,32 @@ spec:
+                       type: boolean
+                   type: object
+                 type: array
++              scalingPolicy:
++                default: queue-length
++                description: |-
++                  Which KEDA trigger set a microservice-mode Twin Interface scales on
++                  (src/operator_patch/README.md Sec 9). src/manifests/render/ has
++                  carried three ScaledObject variants since before this fork existed --
++                  the reactive queue-length one, the ExpectedQueueConsumptionTime
++                  "reactive-strongest" baseline and the forecast/predictive one -- all
++                  three sharing the same object name, because they are alternate
++                  renderings of one logical object and never simultaneous. Until
++                  12/09/2026 the operator could only ever render the first, so the
++                  `keda-reactive-strongest` and `ours-predictive` arms of
++                  experiments/matrix/systems.json had no way to exist at all: a second
++                  ScaledObject applied by hand alongside the operator's own would mean
++                  two HPAs on one Deployment, which ADR-0004 forbids outright.
++
++                  This field is deliberately NOT something the EAC ever writes: it
++                  selects which comparison arm a deployment *is*, fixed for the
++                  duration of a run by the campaign's own overlay
++                  (src/manifests/overlays/), not a control action. eac/plan.py emits
++                  no action that touches it.
++                enum:
++                - queue-length
++                - drain-time
++                - forecast
++                type: string
+               service:
+                 properties:
+                   autoScaling:
+diff --git a/internal/controller/dtd/testdata/golden/drain-time-scaledobject.yaml b/internal/controller/dtd/testdata/golden/drain-time-scaledobject.yaml
+new file mode 100644
+index 0000000..3e99582
+--- /dev/null
++++ b/internal/controller/dtd/testdata/golden/drain-time-scaledobject.yaml
+@@ -0,0 +1,110 @@
++# GOLDEN MANIFEST -- conformance target, not applied to any cluster.
++#
++# ============================================================================
++# BASELINE, NOT THE SYSTEM UNDER TEST.
++# This is the "reactive-strongest" comparator from docs/evaluation.md
++# ("Baselines" #5: "KEDA RabbitMQ ExpectedQueueConsumptionTime (queue-
++# drain-time, KEDA >= 2.20) on the dispatcher tier -- the predictive layer
++# must beat KEDA's strongest built-in policy, not a bare queue-length
++# strawman"). It exists so Ours-predictive has something honest to beat; it
++# is never wired into the EAC's own decisions (eac/plan.py never emits an
++# action that manages this object -- the EAC only ever patches
++# minReplicaCount/maxReplicaCount on a ScaledObject it already owns, per
++# eac/execute.py::KubernetesExecutor._set_replicas).
++# ============================================================================
++#
++# CORRECTED 12/09/2026, in two places, while building the campaign's system
++# overlays (src/manifests/overlays/):
++#
++#   1. **This is now operator-rendered, from `spec.scalingPolicy: drain-time`,
++#      not applied directly by the harness.** The previous header said the
++#      harness applied it "directly ... never rendered by the operator",
++#      which could not have worked on any real cluster: the operator
++#      unconditionally renders its own ScaledObject for every
++#      microservice-mode Twin Interface and recreates one that is deleted,
++#      so a hand-applied second ScaledObject on the same Deployment would
++#      mean two KEDA-owned HPAs on one target -- exactly what ADR-0004
++#      forbids. The `scalingPolicy` CRD field exists so this arm can be
++#      selected rather than smuggled in alongside.
++#   2. `metadata.name` is `airq-scaledobject`, not the old
++#      `airq-drain-time-scaledobject`, and `queueName` is the real
++#      `ktwin.<interface>.<broker-uid>` convention verified live on
++#      04/09/2026, not the guessed `airq-queue` this file still carried.
++#      All three ScaledObject variants share one object name precisely
++#      because they are alternate renderings of one logical object and must
++#      never coexist. The golden value below uses the operator's own
++#      envtest fixture testBrokerUID = "test-broker-uid".
++#
++# KEDA docs (v2.20, https://keda.sh/docs/2.20/scalers/rabbitmq-queue/,
++# fetched 02/09/2026): "Since ExpectedQueueConsumptionTime trigger mode is
++# based on the expected time (in seconds) for the selected queue to be
++# emptied of all messages ..., it must be served with pollingInterval set to
++# 1 second" and requires the HTTP management protocol (this mode "utilizes
++# QueueLength, MessageRate and DeliverGetRate metrics", all HTTP-API-only
++# per the scaler's parameter table) plus `metricType: Value` (absolute, not
++# averaged across replicas).
++#
++# The TriggerAuthentication below is a DIFFERENT object from
++# microservice-scaledobject.yaml's, deliberately: this mode speaks HTTP to
++# the management API on port 15672 and so needs an
++# `http://user:pass@host:15672/vhost` URI, where every other policy needs
++# the `amqp://...` one. No Secret the RabbitMQ Cluster Operator creates
++# carries an HTTP-form URI (`rabbitmq-default-user` has host/username/
++# password/port as separate keys and `connection_string` in AMQP form --
++# checked directly against the live cluster on 12/09/2026), so
++# `ktwin-rabbitmq-management-conn-http` must be provisioned out of band,
++# as src/manifests/README.md's "Secrets this layer expects" table already
++# records. Deploying this arm without it leaves the ScaledObject not Ready
++# with a missing-secret reason -- a loud failure, by design.
++apiVersion: keda.sh/v1alpha1
++kind: TriggerAuthentication
++metadata:
++  name: airq-rabbitmq-trigger-auth-http
++  namespace: ktwin
++spec:
++  secretTargetRef:
++    - parameter: host
++      name: ktwin-rabbitmq-management-conn-http
++      key: host
++---
++apiVersion: keda.sh/v1alpha1
++kind: ScaledObject
++metadata:
++  name: airq-scaledobject
++  namespace: ktwin
++  labels:
++    ktwin/twin-interface: airq
++    thesis/role: baseline-reactive-strongest
++  annotations:
++    thesis/rq: "RQ3 (baseline comparator only)"
++    thesis/hypotheses: "H1,H2 (comparator, not Ours)"
++    thesis/baseline: "true"
++spec:
++  scaleTargetRef:
++    name: airq
++    kind: Deployment
++  # KEDA docs, verbatim requirement for this mode: "it must be served with
++  # pollingInterval set to 1 second".
++  pollingInterval: 1
++  cooldownPeriod: 60
++  minReplicaCount: 0
++  maxReplicaCount: 10
++  triggers:
++    - type: rabbitmq
++      name: eqct
++      metricType: Value
++      metadata:
++        # This mode is HTTP-API-only (KEDA docs: "trigger modes MessageRate,
++        # DeliverGetRate, PublishedToDeliveredRatio and
++        # ExpectedQueueConsumptionTime require http protocol").
++        protocol: http
++        mode: ExpectedQueueConsumptionTime
++        # Target expected drain time in seconds; matches
++        # eac/knowledge.py::PolicyConfig.drain_time_threshold_seconds'
++        # default (60.0s) so the EAC's own "is the queue draining fast
++        # enough" rule and this baseline's target are directly comparable.
++        value: "60"
++        queueName: ktwin.airq.test-broker-uid
++        vhostName: "/"
++      authenticationRef:
++        name: airq-rabbitmq-trigger-auth-http
+diff --git a/internal/controller/dtd/testdata/golden/forecast-scaledobject.yaml b/internal/controller/dtd/testdata/golden/forecast-scaledobject.yaml
+new file mode 100644
+index 0000000..eb5edb8
+--- /dev/null
++++ b/internal/controller/dtd/testdata/golden/forecast-scaledobject.yaml
+@@ -0,0 +1,91 @@
++# GOLDEN MANIFEST -- conformance target, not applied to any cluster.
++#
++# Proactive pre-scaling trigger for "Ours-predictive" (docs/evaluation.md
++# Baselines #7: "Ours-predictive (EAC + forecast + burst guard on top of
++# the reactive KEDA floor)"; docs/design.md D2: "a light forecasting layer
++# ... feeding a KEDA external metric to pre-scale 5-15 min ahead"). Serves
++# RQ3 (H1, H2).
++#
++# CORRECTED 12/09/2026, while building the campaign's system overlays:
++# this is now what the operator RENDERS from `spec.scalingPolicy: forecast`,
++# and `queueName` uses the real `ktwin.<interface>.<broker-uid>` convention
++# verified live on 04/09/2026 rather than the guessed `airq-queue` this file
++# still carried after microservice-scaledobject.yaml had already been
++# corrected -- a drift between two files that specify the same trigger.
++# The golden value below uses the test suite's fixed
++# testBrokerUID = "test-broker-uid".
++#
++# `metrics-api` trigger metadata matches src/forecaster/server.py's own
++# documented contract EXACTLY (module docstring, "GET /metrics/arrival-rate
++# ... KEDA metrics-api scaler-compatible"):
++#   {"value": <float>}, selected via valueLocation: "value".
++# `targetValue` is the arrival rate (events/s) per desired replica -- KEDA
++# external-metric semantics, tuned to the dispatcher's per-replica
++# throughput (forecaster/server.py docstring).
++#
++# No `method` field: an earlier version of both this file and the
++# forecaster's own docstring set `method: "GET"`, read (wrongly) as "use an
++# HTTP GET" -- confirmed live 04/09/2026 against a real KEDA v2.20.1
++# installation that this is invalid: `method` selects where
++# authenticationRef credentials go (`header` or `query`), not the HTTP
++# verb (the scaler always GETs), and `keda-operator` rejects any other
++# value outright ("parameter \"method\" value \"GET\" must be one of
++# [header query]"), leaving the ScaledObject permanently un-Ready. This
++# endpoint needs no authentication, so the field is simply omitted.
++#
++# The forecast trigger is additive alongside the reactive QueueLength
++# trigger on the SAME ScaledObject: KEDA scales on the max of all triggers'
++# results (KEDA docs: "HPA will scale based on the largest result
++# considering each of triggers independently"), which is exactly the
++# "forecast sits on top of the reactive trigger (the safety net)" design
++# (docs/design.md, citing TokenScale) -- the forecast can only ever
++# pre-scale OUT sooner, never override the reactive floor downward. Both
++# triggers carry an explicit `name` so KEDA's own per-trigger metric names
++# and events distinguish them; a multi-trigger ScaledObject whose triggers
++# are unnamed is diagnosable only by index.
++#
++# The TriggerAuthentication is the same AMQP one
++# microservice-scaledobject.yaml renders (this policy keeps that exact
++# reactive floor), so it is not repeated here.
++apiVersion: keda.sh/v1alpha1
++kind: ScaledObject
++metadata:
++  name: airq-scaledobject
++  namespace: ktwin
++  labels:
++    ktwin/twin-interface: airq
++  annotations:
++    thesis/rq: "RQ3"
++    thesis/hypotheses: "H1,H2"
++    # Only meaningful once the forecaster's burst guard is enabled
++    # (forecaster/burst_guard.py) -- see src/manifests/eac/configmap.yaml
++    # for the corresponding EAC-side wiring.
++    thesis/variant: "predictive"
++spec:
++  scaleTargetRef:
++    name: airq
++    kind: Deployment
++  pollingInterval: 15
++  cooldownPeriod: 60
++  minReplicaCount: 0
++  maxReplicaCount: 10
++  triggers:
++    - type: rabbitmq
++      name: reactive-floor
++      metadata:
++        protocol: amqp
++        mode: QueueLength
++        value: "20"
++        queueName: ktwin.airq.test-broker-uid
++        vhostName: "/"
++      authenticationRef:
++        name: airq-rabbitmq-trigger-auth
++    - type: metrics-api
++      name: forecast-prescale
++      metadata:
++        # Events/s per replica the dispatcher tier can sustain
++        # (docs/implementation.md's "~350 req/s bottleneck tier"
++        # informs the order of magnitude; tuned per deployment).
++        targetValue: "50"
++        url: "http://forecaster.ktwin.svc.cluster.local:8082/metrics/arrival-rate"
++        valueLocation: "value"
+diff --git a/internal/controller/dtd/twininterface_render.go b/internal/controller/dtd/twininterface_render.go
+index fbbba81..bb33349 100644
+--- a/internal/controller/dtd/twininterface_render.go
++++ b/internal/controller/dtd/twininterface_render.go
+@@ -37,6 +37,31 @@ import (
+ 	twinservice "github.com/Open-Digital-Twin/ktwin-operator/pkg/service"
+ )
+ 
++// lastRenderedReplicaBoundsAnnotation records the min/max replica bounds
++// this operator last rendered onto a ScaledObject, so a later reconcile can
++// tell "the spec changed, re-assert the bounds" apart from "the EAC moved
++// the bounds, leave them alone". Without a record of what *we* last wrote,
++// those two are indistinguishable from the object alone -- the operator
++// would either always clobber the EAC (the bug this exists to fix) or never
++// be able to apply a real spec change.
++//
++// This is the same three-way-merge idea kubectl's own
++// `last-applied-configuration` annotation implements, scoped to the two
++// fields that actually have a second writer.
++const lastRenderedReplicaBoundsAnnotation = "thesis/last-rendered-replica-bounds"
++
++// formatReplicaBounds renders the pair as a comparable string. A nil bound
++// is written as "nil" rather than skipped, so nil -> 0 is still a change.
++func formatReplicaBounds(minReplicas, maxReplicas *int32) string {
++	format := func(value *int32) string {
++		if value == nil {
++			return "nil"
++		}
++		return fmt.Sprintf("%d", *value)
++	}
++	return format(minReplicas) + "/" + format(maxReplicas)
++}
++
+ // renderWorkload dispatches on Spec.ExecutionMode (src/operator_patch/README.md
+ // Sec 2) and, once the target form is rendered, drives the full blue/green
+ // swap (Sec 3) when a real mode switch is in progress: standing up the
+@@ -324,10 +349,59 @@ func (r *TwinInterfaceReconciler) renderMicroservice(ctx context.Context, params
+ 	desiredScaledObject := r.TwinService.GetMicroserviceScaledObject(params)
+ 	scaledObject := &twinservice.ScaledObject{ObjectMeta: metav1.ObjectMeta{Name: desiredScaledObject.Name, Namespace: ns}}
+ 	if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, scaledObject, func() error {
++		// Read before anything overwrites it: CreateOrUpdate hands this
++		// closure the object as it exists on the cluster (or a blank one on
++		// create), and the annotation assignment below replaces the whole map.
++		lastRendered := scaledObject.Annotations[lastRenderedReplicaBoundsAnnotation]
++		existingMin, existingMax := scaledObject.Spec.MinReplicaCount, scaledObject.Spec.MaxReplicaCount
++		exists := !scaledObject.CreationTimestamp.IsZero()
++
+ 		scaledObject.Labels = desiredScaledObject.Labels
+ 		scaledObject.Annotations = desiredScaledObject.Annotations
+ 		scaledObject.OwnerReferences = desiredScaledObject.OwnerReferences
++
++		// FOUND AND FIXED 12/09/2026. This used to be a flat
++		// `scaledObject.Spec = desiredScaledObject.Spec`, which silently
++		// undid the EAC's entire SetReplicas action.
++		//
++		// eac/execute.py::KubernetesExecutor._set_replicas patches exactly
++		// two fields on this object -- minReplicaCount and maxReplicaCount
++		// -- and that patch IS the action (ADR-0013: "the EAC only ever
++		// expresses intent ... the Operator renders"). Overwriting the
++		// whole Spec here put both fields straight back to the rendered
++		// value on the next reconcile. Worse, since 12/09/2026 this
++		// controller `Owns()` the ScaledObject, so the EAC's own write
++		// *triggers* that reconcile: the revert was not merely eventual,
++		// it was immediate. RQ3's scale-out action could never have taken
++		// effect on any cluster.
++		//
++		// So: the operator owns the trigger set, the target and the
++		// intervals (all of which follow from the Twin Interface's spec
++		// and from which scaling policy is selected); the replica bounds
++		// are owned by the EAC once the object exists, and are only
++		// written here on first creation. That split matches the one
++		// already applied to the Deployment's own `spec.replicas` a few
++		// lines above, for the same reason and with the same shape.
++		//
++		// Re-asserting the bounds from the spec is still possible
++		// deliberately -- changing `spec.service.autoScaling.minScale`
++		// on the Twin Interface is a spec change, and the campaign's
++		// fixed-replica baseline overlays depend on it landing. That is
++		// handled by comparing against the *last rendered* bounds
++		// recorded in an annotation, so an operator-side change wins and
++		// an EAC-side change is preserved.
++		desiredBounds := formatReplicaBounds(desiredScaledObject.Spec.MinReplicaCount, desiredScaledObject.Spec.MaxReplicaCount)
++		preserveEACBounds := exists && lastRendered == desiredBounds
++
+ 		scaledObject.Spec = desiredScaledObject.Spec
++		if preserveEACBounds && existingMin != nil && existingMax != nil {
++			scaledObject.Spec.MinReplicaCount = existingMin
++			scaledObject.Spec.MaxReplicaCount = existingMax
++		}
++		if scaledObject.Annotations == nil {
++			scaledObject.Annotations = map[string]string{}
++		}
++		scaledObject.Annotations[lastRenderedReplicaBoundsAnnotation] = desiredBounds
+ 		return nil
+ 	}); err != nil {
+ 		logger.Error(err, fmt.Sprintf("Error while rendering microservice ScaledObject %s", desiredScaledObject.Name))
+diff --git a/internal/controller/dtd/twininterface_rendering_test.go b/internal/controller/dtd/twininterface_rendering_test.go
+index b5f567e..c2f5508 100644
+--- a/internal/controller/dtd/twininterface_rendering_test.go
++++ b/internal/controller/dtd/twininterface_rendering_test.go
+@@ -382,6 +382,128 @@ var _ = Describe("TwinInterface workload rendering (src/operator_patch/README.md
+ 		Expect(sigsyaml.Unmarshal(docs[1], &goldenScaledObject)).To(Succeed())
+ 		Expect(actualScaledObject).To(Equal(goldenScaledObject))
+ 	})
++
++	// The two policies below existed only as golden files until 12/09/2026:
++	// src/manifests/render/ specified them, and the operator could render
++	// neither, so two of the arms in experiments/matrix/systems.json
++	// (`keda-reactive-strongest` and `ours-predictive`) had no way to be
++	// deployed at all. These conformance tests hold the new rendering to
++	// the same already-written specification the queue-length one is held
++	// to, rather than to whatever the new code happens to produce.
++
++	It("renders the drain-time baseline ScaledObject matching drain-time-scaledobject.yaml", func() {
++		name := "airq-eqct"
++		ti := twinInterfaceFixture(name, func(ti *dtdv0.TwinInterface) {
++			ti.Spec.ExecutionMode = dtdv0.ExecutionModeMicroservice
++			ti.Spec.ScalingPolicy = dtdv0.ScalingPolicyDrainTime
++			ti.Spec.Service.Template.Spec.Containers[0].Ports = []corev1.ContainerPort{
++				{Name: "http", ContainerPort: 8080},
++			}
++		})
++		fetched := createAndFetch(ctx, ti)
++		Expect(fetched.Spec.ScalingPolicy).To(Equal(dtdv0.ScalingPolicyDrainTime))
++
++		params := twinservice.TwinServiceParameters{
++			TwinInterface:     fetched,
++			Broker:            renderTestBroker(),
++			EventStoreService: renderTestEventStoreService(),
++		}
++
++		docs := loadGoldenDocuments("drain-time-scaledobject.yaml")
++		Expect(docs).To(HaveLen(2), "expected TriggerAuthentication then ScaledObject")
++
++		By("the HTTP-management TriggerAuthentication, not the AMQP one")
++		var actualAuth twinservice.TriggerAuthentication
++		normalizeRendered(svc.GetMicroserviceTriggerAuthentication(params), name, &actualAuth)
++		var goldenAuth twinservice.TriggerAuthentication
++		Expect(sigsyaml.Unmarshal(docs[0], &goldenAuth)).To(Succeed())
++		Expect(actualAuth).To(Equal(goldenAuth))
++
++		By("the ExpectedQueueConsumptionTime ScaledObject")
++		var actualScaledObject twinservice.ScaledObject
++		normalizeRendered(svc.GetMicroserviceScaledObject(params), name, &actualScaledObject)
++		var goldenScaledObject twinservice.ScaledObject
++		Expect(sigsyaml.Unmarshal(docs[1], &goldenScaledObject)).To(Succeed())
++		Expect(actualScaledObject).To(Equal(goldenScaledObject))
++	})
++
++	It("renders the predictive ScaledObject matching forecast-scaledobject.yaml", func() {
++		name := "airq-forecast"
++		ti := twinInterfaceFixture(name, func(ti *dtdv0.TwinInterface) {
++			ti.Spec.ExecutionMode = dtdv0.ExecutionModeMicroservice
++			ti.Spec.ScalingPolicy = dtdv0.ScalingPolicyForecast
++			ti.Spec.Service.Template.Spec.Containers[0].Ports = []corev1.ContainerPort{
++				{Name: "http", ContainerPort: 8080},
++			}
++		})
++		fetched := createAndFetch(ctx, ti)
++
++		params := twinservice.TwinServiceParameters{
++			TwinInterface:     fetched,
++			Broker:            renderTestBroker(),
++			EventStoreService: renderTestEventStoreService(),
++		}
++
++		var actualScaledObject twinservice.ScaledObject
++		normalizeRendered(svc.GetMicroserviceScaledObject(params), name, &actualScaledObject)
++		var goldenScaledObject twinservice.ScaledObject
++		loadGoldenSingle("forecast-scaledobject.yaml", &goldenScaledObject)
++		Expect(actualScaledObject).To(Equal(goldenScaledObject))
++
++		By("keeping the reactive floor's own AMQP TriggerAuthentication")
++		var actualAuth twinservice.TriggerAuthentication
++		normalizeRendered(svc.GetMicroserviceTriggerAuthentication(params), name, &actualAuth)
++		// normalizeRendered rewrites the interface name to "airq", so the
++		// expected name here is the normalised one, matching the goldens.
++		Expect(actualAuth.Name).To(Equal("airq-rabbitmq-trigger-auth"))
++		Expect(actualAuth.Spec.SecretTargetRef[0].Key).To(Equal("connection_string"))
++	})
++
++	It("takes the ScaledObject's replica bounds from spec.service.autoScaling", func() {
++		// The fixed-replica baselines (all-microservice, over-provisioned,
++		// under-provisioned in experiments/matrix/systems.json) are realised
++		// by pinning min == max: the operator always renders a ScaledObject
++		// in microservice mode and always recreates a deleted one, so
++		// "microservice with no autoscaler" is not otherwise expressible.
++		name := "airq-pinned"
++		ti := twinInterfaceFixture(name, func(ti *dtdv0.TwinInterface) {
++			ti.Spec.ExecutionMode = dtdv0.ExecutionModeMicroservice
++			ti.Spec.Service.AutoScaling = dtdv0.TwinInterfaceAutoScaling{
++				MinScale: intPtr(4),
++				MaxScale: intPtr(4),
++			}
++			ti.Spec.Service.Template.Spec.Containers[0].Ports = []corev1.ContainerPort{
++				{Name: "http", ContainerPort: 8080},
++			}
++		})
++		fetched := createAndFetch(ctx, ti)
++
++		rendered := svc.GetMicroserviceScaledObject(twinservice.TwinServiceParameters{
++			TwinInterface:     fetched,
++			Broker:            renderTestBroker(),
++			EventStoreService: renderTestEventStoreService(),
++		})
++		Expect(*rendered.Spec.MinReplicaCount).To(Equal(int32(4)))
++		Expect(*rendered.Spec.MaxReplicaCount).To(Equal(int32(4)))
++	})
++
++	It("falls back to the package default bounds when autoScaling sets none", func() {
++		name := "airq-unpinned"
++		ti := twinInterfaceFixture(name, func(ti *dtdv0.TwinInterface) {
++			ti.Spec.ExecutionMode = dtdv0.ExecutionModeMicroservice
++			ti.Spec.Service.Template.Spec.Containers[0].Ports = []corev1.ContainerPort{
++				{Name: "http", ContainerPort: 8080},
++			}
++		})
++		fetched := createAndFetch(ctx, ti)
++		rendered := svc.GetMicroserviceScaledObject(twinservice.TwinServiceParameters{
++			TwinInterface:     fetched,
++			Broker:            renderTestBroker(),
++			EventStoreService: renderTestEventStoreService(),
++		})
++		Expect(*rendered.Spec.MinReplicaCount).To(Equal(int32(0)))
++		Expect(*rendered.Spec.MaxReplicaCount).To(Equal(int32(10)))
++	})
+ })
+ 
+ func boolPtr(b bool) *bool { return &b }
+diff --git a/internal/controller/dtd/twininterface_replicabounds_test.go b/internal/controller/dtd/twininterface_replicabounds_test.go
+new file mode 100644
+index 0000000..ef2bf87
+--- /dev/null
++++ b/internal/controller/dtd/twininterface_replicabounds_test.go
+@@ -0,0 +1,266 @@
++/*
++Copyright 2023.
++
++Licensed under the Apache License, Version 2.0 (the "License");
++you may not use this file except in compliance with the License.
++You may obtain a copy of the License at
++
++    http://www.apache.org/licenses/LICENSE-2.0
++
++Unless required by applicable law or agreed to in writing, software
++distributed under the License is distributed on an "AS IS" BASIS,
++WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++See the License for the specific language governing permissions and
++limitations under the License.
++*/
++
++package dtd
++
++// Reconcile-loop test for the ScaledObject replica-bound ownership split
++// (thesis repo src/operator_patch/README.md Sec 9).
++//
++// WHY THIS NEEDS A REAL RECONCILE, not a rendering comparison: the bug this
++// pins down was not in what the operator renders -- the rendered object was
++// always correct -- but in what renderMicroservice does with an object that
++// ALREADY EXISTS and has been modified by somebody else. A rendering diff
++// cannot see that at all, which is exactly why the bug survived the
++// existing conformance suite untouched.
++//
++// The somebody else is the EAC. eac/execute.py::KubernetesExecutor._set_replicas
++// patches exactly minReplicaCount and maxReplicaCount on this ScaledObject,
++// and that patch IS the SetReplicas action (ADR-0013: "the EAC only ever
++// expresses intent ... the Operator renders"). Before 12/09/2026
++// renderMicroservice overwrote the whole Spec on every reconcile, so the
++// action was reverted -- and since this controller Owns() the ScaledObject,
++// the EAC's own write triggered the reconcile that undid it. RQ3's scale-out
++// action could not have taken effect on any cluster.
++
++import (
++	"context"
++
++	. "github.com/onsi/ginkgo/v2"
++	. "github.com/onsi/gomega"
++
++	corev1 "k8s.io/api/core/v1"
++	"k8s.io/apimachinery/pkg/types"
++	"k8s.io/client-go/kubernetes/scheme"
++	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
++
++	dtdv0 "github.com/Open-Digital-Twin/ktwin-operator/api/dtd/v0"
++	twinservice "github.com/Open-Digital-Twin/ktwin-operator/pkg/service"
++)
++
++// refetchTwinInterface re-reads the object and restores its TypeMeta, which
++// the typed client strips on Get -- the same thing createAndFetch does, and
++// necessary for the same reason: microserviceOwnerReferences builds its
++// owner reference from the object's own APIVersion/Kind, and the API server
++// rejects an owner reference missing either.
++func refetchTwinInterface(ctx context.Context, name string) *dtdv0.TwinInterface {
++	fetched := &dtdv0.TwinInterface{}
++	Expect(k8sClient.Get(ctx, types.NamespacedName{Name: name, Namespace: testNamespace}, fetched)).To(Succeed())
++	gvk, err := apiutil.GVKForObject(fetched, scheme.Scheme)
++	Expect(err).NotTo(HaveOccurred())
++	fetched.GetObjectKind().SetGroupVersionKind(gvk)
++	return fetched
++}
++
++func fetchScaledObject(ctx context.Context, name string) *twinservice.ScaledObject {
++	so := &twinservice.ScaledObject{}
++	Expect(k8sClient.Get(ctx, types.NamespacedName{Name: name + "-scaledobject", Namespace: testNamespace}, so)).To(Succeed())
++	return so
++}
++
++var _ = Describe("ScaledObject replica-bound ownership (src/operator_patch/README.md Sec 9)", func() {
++	ctx := context.Background()
++	var reconciler *TwinInterfaceReconciler
++
++	BeforeEach(func() {
++		ensureTestNamespace(ctx)
++		reconciler = &TwinInterfaceReconciler{
++			Client:      k8sClient,
++			Scheme:      scheme.Scheme,
++			TwinService: twinservice.NewTwinService(),
++		}
++	})
++
++	microserviceFixture := func(name string, mutate func(*dtdv0.TwinInterface)) *dtdv0.TwinInterface {
++		ti := twinInterfaceFixture(name, func(ti *dtdv0.TwinInterface) {
++			ti.Spec.ExecutionMode = dtdv0.ExecutionModeMicroservice
++			ti.Spec.Service.Template.Spec.Containers[0].Ports = []corev1.ContainerPort{
++				{Name: "http", ContainerPort: 8080},
++			}
++			if mutate != nil {
++				mutate(ti)
++			}
++		})
++		return createAndFetch(ctx, ti)
++	}
++
++	It("preserves replica bounds written by the EAC across a reconcile", func() {
++		name := "airq-eacbounds"
++		fetched := microserviceFixture(name, nil)
++		broker := renderTestBroker()
++		eventStoreSvc := renderTestEventStoreService()
++
++		reconcileOnce := func() {
++			_, err := reconciler.renderWorkload(ctx, fetched, broker, eventStoreSvc)
++			Expect(err).NotTo(HaveOccurred())
++			Expect(k8sClient.Status().Update(ctx, fetched)).To(Succeed())
++		}
++
++		By("first reconcile creates the ScaledObject with the rendered bounds")
++		reconcileOnce()
++		so := fetchScaledObject(ctx, name)
++		Expect(*so.Spec.MinReplicaCount).To(Equal(int32(0)))
++		Expect(*so.Spec.MaxReplicaCount).To(Equal(int32(10)))
++
++		By("the EAC raises the floor, exactly as eac/execute.py's SetReplicas does")
++		eacMin, eacMax := int32(3), int32(3)
++		so.Spec.MinReplicaCount = &eacMin
++		so.Spec.MaxReplicaCount = &eacMax
++		Expect(k8sClient.Update(ctx, so)).To(Succeed())
++
++		By("a reconcile triggered by that very write must NOT revert it")
++		reconcileOnce()
++		so = fetchScaledObject(ctx, name)
++		Expect(*so.Spec.MinReplicaCount).To(Equal(int32(3)), "the EAC's SetReplicas was reverted by the operator")
++		Expect(*so.Spec.MaxReplicaCount).To(Equal(int32(3)))
++
++		By("and repeated reconciles keep leaving it alone")
++		reconcileOnce()
++		reconcileOnce()
++		so = fetchScaledObject(ctx, name)
++		Expect(*so.Spec.MinReplicaCount).To(Equal(int32(3)))
++
++		By("while everything the operator does own is still reconciled")
++		Expect(so.Spec.Triggers).To(HaveLen(1))
++		Expect(so.Spec.Triggers[0].Metadata["mode"]).To(Equal("QueueLength"))
++		Expect(*so.Spec.PollingInterval).To(Equal(int32(15)))
++	})
++
++	It("re-asserts bounds when the Twin Interface's own spec changes them", func() {
++		// The other half of the split: preserving the EAC's writes must not
++		// mean the operator can never apply a real spec change, or the
++		// fixed-replica baseline overlays (all-microservice,
++		// over-provisioned, under-provisioned) could never take effect on a
++		// cluster where the EAC had already moved the bounds.
++		name := "airq-specbounds"
++		fetched := microserviceFixture(name, nil)
++		broker := renderTestBroker()
++		eventStoreSvc := renderTestEventStoreService()
++
++		reconcileOnce := func() {
++			_, err := reconciler.renderWorkload(ctx, fetched, broker, eventStoreSvc)
++			Expect(err).NotTo(HaveOccurred())
++			Expect(k8sClient.Status().Update(ctx, fetched)).To(Succeed())
++		}
++
++		reconcileOnce()
++		so := fetchScaledObject(ctx, name)
++		eacMin, eacMax := int32(2), int32(6)
++		so.Spec.MinReplicaCount = &eacMin
++		so.Spec.MaxReplicaCount = &eacMax
++		Expect(k8sClient.Update(ctx, so)).To(Succeed())
++		reconcileOnce()
++		Expect(*fetchScaledObject(ctx, name).Spec.MinReplicaCount).To(Equal(int32(2)))
++
++		By("pinning the interface to a fixed replica count via spec.service.autoScaling")
++		fetched.Spec.Service.AutoScaling.MinScale = intPtr(4)
++		fetched.Spec.Service.AutoScaling.MaxScale = intPtr(4)
++		Expect(k8sClient.Update(ctx, fetched)).To(Succeed())
++		fetched = refetchTwinInterface(ctx, name)
++
++		reconcileOnce()
++		so = fetchScaledObject(ctx, name)
++		Expect(*so.Spec.MinReplicaCount).To(Equal(int32(4)), "a real spec change must win over the EAC's last value")
++		Expect(*so.Spec.MaxReplicaCount).To(Equal(int32(4)))
++
++		By("and the new spec value is then itself preserved against the EAC")
++		// Re-read first: the reconcile above bumped this object's
++		// resourceVersion, so the copy held here is stale and Update would
++		// be rejected with a conflict.
++		so = fetchScaledObject(ctx, name)
++		// KEDA's own CRD validates minReplicaCount <= maxReplicaCount, so
++		// the EAC raises the ceiling with the floor rather than pushing the
++		// floor past it -- which is also why scaledObjectReplicaBounds
++		// clamps a contradictory spec instead of passing it through.
++		newMin, newMax := int32(4), int32(8)
++		so.Spec.MinReplicaCount = &newMin
++		so.Spec.MaxReplicaCount = &newMax
++		Expect(k8sClient.Update(ctx, so)).To(Succeed())
++		reconcileOnce()
++		Expect(*fetchScaledObject(ctx, name).Spec.MaxReplicaCount).To(Equal(int32(8)))
++	})
++
++	It("renders the drain-time policy's ScaledObject and HTTP auth through a real reconcile", func() {
++		// The rendering conformance test compares constructed objects; this
++		// one checks the drain-time arm survives a real Create against the
++		// API server with the vendored KEDA CRDs' own validation -- a
++		// metricType or trigger shape the CRD rejects would fail here and
++		// nowhere else.
++		name := "airq-eqctreconcile"
++		fetched := microserviceFixture(name, func(ti *dtdv0.TwinInterface) {
++			ti.Spec.ScalingPolicy = dtdv0.ScalingPolicyDrainTime
++		})
++		_, err := reconciler.renderWorkload(ctx, fetched, renderTestBroker(), renderTestEventStoreService())
++		Expect(err).NotTo(HaveOccurred())
++
++		so := fetchScaledObject(ctx, name)
++		Expect(so.Spec.Triggers).To(HaveLen(1))
++		Expect(so.Spec.Triggers[0].MetricType).To(Equal("Value"))
++		Expect(so.Spec.Triggers[0].Metadata["mode"]).To(Equal("ExpectedQueueConsumptionTime"))
++		Expect(so.Spec.Triggers[0].Metadata["protocol"]).To(Equal("http"))
++		Expect(*so.Spec.PollingInterval).To(Equal(int32(1)), "KEDA requires pollingInterval 1 for this mode")
++		Expect(so.Spec.Triggers[0].AuthenticationRef.Name).To(Equal(name + "-rabbitmq-trigger-auth-http"))
++
++		auth := &twinservice.TriggerAuthentication{}
++		Expect(k8sClient.Get(ctx, types.NamespacedName{
++			Name: name + "-rabbitmq-trigger-auth-http", Namespace: testNamespace,
++		}, auth)).To(Succeed())
++		Expect(auth.Spec.SecretTargetRef[0].Name).To(Equal("ktwin-rabbitmq-management-conn-http"))
++	})
++
++	It("renders the forecast policy's two triggers through a real reconcile", func() {
++		name := "airq-forecastreconcile"
++		fetched := microserviceFixture(name, func(ti *dtdv0.TwinInterface) {
++			ti.Spec.ScalingPolicy = dtdv0.ScalingPolicyForecast
++		})
++		_, err := reconciler.renderWorkload(ctx, fetched, renderTestBroker(), renderTestEventStoreService())
++		Expect(err).NotTo(HaveOccurred())
++
++		so := fetchScaledObject(ctx, name)
++		Expect(so.Spec.Triggers).To(HaveLen(2))
++		Expect(so.Spec.Triggers[0].Name).To(Equal("reactive-floor"))
++		Expect(so.Spec.Triggers[1].Name).To(Equal("forecast-prescale"))
++		Expect(so.Spec.Triggers[1].Type).To(Equal("metrics-api"))
++		// Regression: `method: GET` here is rejected outright by a real
++		// keda-operator (it selects credential placement, not the verb),
++		// leaving the ScaledObject permanently un-Ready.
++		Expect(so.Spec.Triggers[1].Metadata).NotTo(HaveKey("method"))
++	})
++
++	It("switches trigger sets in place when the scaling policy changes", func() {
++		// The three policies share one object name on purpose (two
++		// ScaledObjects on one Deployment would mean two HPAs, ADR-0004),
++		// so changing arms must replace the trigger set on the existing
++		// object rather than leaving a stale one behind.
++		name := "airq-policyswitch"
++		fetched := microserviceFixture(name, nil)
++		broker := renderTestBroker()
++		eventStoreSvc := renderTestEventStoreService()
++
++		_, err := reconciler.renderWorkload(ctx, fetched, broker, eventStoreSvc)
++		Expect(err).NotTo(HaveOccurred())
++		Expect(fetchScaledObject(ctx, name).Spec.Triggers[0].Metadata["mode"]).To(Equal("QueueLength"))
++
++		fetched.Spec.ScalingPolicy = dtdv0.ScalingPolicyForecast
++		Expect(k8sClient.Update(ctx, fetched)).To(Succeed())
++		fetched = refetchTwinInterface(ctx, name)
++
++		_, err = reconciler.renderWorkload(ctx, fetched, broker, eventStoreSvc)
++		Expect(err).NotTo(HaveOccurred())
++		so := fetchScaledObject(ctx, name)
++		Expect(so.Spec.Triggers).To(HaveLen(2))
++		Expect(so.Annotations["thesis/variant"]).To(Equal("predictive"))
++	})
++})
+diff --git a/pkg/service/keda_types.go b/pkg/service/keda_types.go
+index 23f7af5..7dc8534 100644
+--- a/pkg/service/keda_types.go
++++ b/pkg/service/keda_types.go
+@@ -87,7 +87,17 @@ type ScaleTarget struct {
+ }
+ 
+ type ScaleTriggers struct {
+-	Type              string             `json:"type"`
++	Type string `json:"type"`
++	// Name distinguishes triggers on a multi-trigger ScaledObject in KEDA's
++	// own metric names and events; required once the forecast policy puts
++	// two triggers on one object (src/manifests/render/forecast-scaledobject.yaml
++	// names them `reactive-floor` and `forecast-prescale`).
++	Name string `json:"name,omitempty"`
++	// MetricType is "AverageValue" (KEDA's default: divided across
++	// replicas) or "Value" (absolute). ExpectedQueueConsumptionTime
++	// requires "Value" -- an expected drain time is not a per-replica
++	// quantity to average.
++	MetricType        string             `json:"metricType,omitempty"`
+ 	Metadata          map[string]string  `json:"metadata,omitempty"`
+ 	AuthenticationRef *AuthenticationRef `json:"authenticationRef,omitempty"`
+ }
+diff --git a/pkg/service/service.go b/pkg/service/service.go
+index 560df78..8f54ddf 100644
+--- a/pkg/service/service.go
++++ b/pkg/service/service.go
+@@ -33,6 +33,20 @@ const (
+ 	scaledObjectMinReplicaCount     = int32(0)
+ 	scaledObjectMaxReplicaCount     = int32(10)
+ 	scaledObjectQueueLengthValue    = "20"
++
++	// KEDA docs (v2.20, rabbitmq scaler), verbatim: ExpectedQueueConsumptionTime
++	// "must be served with pollingInterval set to 1 second". Not a tuning
++	// choice -- the mode does not work correctly at any other interval.
++	drainTimePollingIntervalSecs = int32(1)
++	// Matches eac/knowledge.py::PolicyConfig.drain_time_threshold_seconds'
++	// own default, so the EAC's "is this queue draining fast enough" rule
++	// and this baseline's target are directly comparable rather than
++	// accidentally different numbers.
++	drainTimeTargetSeconds = "60"
++	// Events/s per replica the dispatcher tier sustains; the targetValue of
++	// the forecast trigger (src/manifests/render/forecast-scaledobject.yaml).
++	forecastTargetValuePerReplica = "50"
++	forecastMetricsAPIURL         = "http://forecaster.ktwin.svc.cluster.local:8082/metrics/arrival-rate"
+ )
+ 
+ // thesisRQAnnotations: tied to the OBJECT KIND being rendered, not the twin
+@@ -487,6 +501,88 @@ func (t *twinService) triggerAuthName(twinInterfaceName string) string {
+ 	return twinInterfaceName + "-rabbitmq-trigger-auth"
+ }
+ 
++// httpTriggerAuthName: the drain-time policy's own TriggerAuthentication,
++// deliberately a DIFFERENT object from triggerAuthName's. The two carry
++// different credentials for different protocols (AMQP vs the HTTP
++// management API), and a single object flipping its secret reference as the
++// policy changes would make any switch between arms silently
++// order-dependent. Matches src/manifests/render/drain-time-scaledobject.yaml.
++func (t *twinService) httpTriggerAuthName(twinInterfaceName string) string {
++	return twinInterfaceName + "-rabbitmq-trigger-auth-http"
++}
++
++// resolveScalingPolicy: the CRD's own +kubebuilder:default handles this for
++// any object that went through the API server, but GetMicroserviceScaledObject
++// is also called on in-memory objects in tests and in the render-diff path,
++// so the default is mirrored here rather than assumed.
++func resolveScalingPolicy(twinInterface *dtdv0.TwinInterface) dtdv0.ScalingPolicy {
++	if twinInterface.Spec.ScalingPolicy != "" {
++		return twinInterface.Spec.ScalingPolicy
++	}
++	return dtdv0.ScalingPolicyQueueLength
++}
++
++// scaledObjectReplicaBounds: the ScaledObject's own min/max, seeded from the
++// Twin Interface's `spec.service.autoScaling` where it sets them.
++//
++// FOUND 12/09/2026, while building the campaign's system overlays. These
++// bounds used to be the package constants above, unconditionally, with no
++// way for a Twin Interface to express its own -- which broke two separate
++// things at once:
++//
++//  1. docs/evaluation.md's fixed-replica baselines (`all-microservice`,
++//     `over-provisioned`, `under-provisioned`) had no way to pin a replica
++//     count. The operator always renders a ScaledObject in microservice
++//     mode and always recreates one that is deleted, so "microservice with
++//     no autoscaler" was simply not expressible. Pinning min == max is how
++//     those arms are realised: KEDA is present but cannot vary the count,
++//     which is functionally a fixed-replica deployment and is recorded as
++//     such rather than pretending KEDA is absent.
++//  2. The EAC's SetReplicas action (eac/execute.py::_set_replicas patches
++//     exactly minReplicaCount/maxReplicaCount) was reverted on the next
++//     reconcile -- see renderMicroservice's own comment, where the other
++//     half of that bug lived.
++func scaledObjectReplicaBounds(twinInterface *dtdv0.TwinInterface) (int32, int32) {
++	minReplicas := scaledObjectMinReplicaCount
++	maxReplicas := scaledObjectMaxReplicaCount
++	if twinInterface.Spec.Service != nil {
++		autoScaling := twinInterface.Spec.Service.AutoScaling
++		if autoScaling.MinScale != nil {
++			minReplicas = int32(*autoScaling.MinScale)
++		}
++		if autoScaling.MaxScale != nil {
++			maxReplicas = int32(*autoScaling.MaxScale)
++		}
++	}
++	if maxReplicas < minReplicas {
++		// A spec with maxScale < minScale is contradictory; KEDA rejects it
++		// outright and the ScaledObject never becomes Ready, which surfaces
++		// as an unexplained non-scaling Deployment. Clamp and let the
++		// higher-level validation complain about the spec instead.
++		maxReplicas = minReplicas
++	}
++	return minReplicas, maxReplicas
++}
++
++// queueLengthTrigger is the reactive floor every policy except drain-time
++// keeps (src/manifests/render/microservice-scaledobject.yaml).
++func (t *twinService) queueLengthTrigger(twinInterfaceName string, broker keventing.Broker, name string) ScaleTriggers {
++	return ScaleTriggers{
++		Type: "rabbitmq",
++		Name: name,
++		Metadata: map[string]string{
++			"protocol":  "amqp",
++			"mode":      "QueueLength",
++			"value":     scaledObjectQueueLengthValue,
++			"queueName": t.microserviceQueueName(twinInterfaceName, broker),
++			"vhostName": "/",
++		},
++		AuthenticationRef: &AuthenticationRef{
++			Name: t.triggerAuthName(twinInterfaceName),
++		},
++	}
++}
++
+ // microserviceQueueName: FOUND AND FIXED 04/09/2026 -- this used to be
+ // "<interface>-queue", an assumed convention this file's own previous
+ // comment already flagged as "NOT a verified upstream KTWIN queue-naming
+@@ -506,6 +602,45 @@ func (t *twinService) GetMicroserviceTriggerAuthentication(twinServiceParameters
+ 	twinInterface := twinServiceParameters.TwinInterface
+ 	twinInterfaceName := twinInterface.ObjectMeta.Name
+ 
++	if resolveScalingPolicy(twinInterface) == dtdv0.ScalingPolicyDrainTime {
++		// ExpectedQueueConsumptionTime speaks to RabbitMQ's HTTP management
++		// API (port 15672), not AMQP, so it needs a *different* credential
++		// from every other policy: an `http://user:pass@host:15672/vhost`
++		// URI rather than the `amqp://...` connection_string the Cluster
++		// Operator generates. No Secret on this cluster carries one --
++		// `rabbitmq-default-user` has host/username/password/port as
++		// separate keys and `connection_string` in AMQP form, checked
++		// directly rather than assumed (12/09/2026).
++		//
++		// So this references the out-of-band Secret
++		// src/manifests/README.md's "Secrets this layer expects" table
++		// already names, matching src/manifests/render/drain-time-scaledobject.yaml's
++		// own golden. Provision it before deploying the
++		// `keda-reactive-strongest` arm; without it KEDA reports the
++		// ScaledObject as not Ready with a missing-secret reason, which is
++		// the loud failure this thesis prefers to a silent fallback.
++		return &TriggerAuthentication{
++			TypeMeta: v1.TypeMeta{
++				Kind:       TriggerAuthenticationKind,
++				APIVersion: KedaAPIVersion,
++			},
++			ObjectMeta: v1.ObjectMeta{
++				Name:            t.httpTriggerAuthName(twinInterfaceName),
++				Namespace:       twinInterface.ObjectMeta.Namespace,
++				OwnerReferences: t.microserviceOwnerReferences(twinInterface),
++			},
++			Spec: TriggerAuthenticationSpec{
++				SecretTargetRef: []AuthSecretTargetRef{
++					{
++						Parameter: "host",
++						Name:      "ktwin-rabbitmq-management-conn-http",
++						Key:       "host",
++					},
++				},
++			},
++		}
++	}
++
+ 	return &TriggerAuthentication{
+ 		TypeMeta: v1.TypeMeta{
+ 			Kind:       TriggerAuthenticationKind,
+@@ -542,10 +677,80 @@ func (t *twinService) GetMicroserviceTriggerAuthentication(twinServiceParameters
+ func (t *twinService) GetMicroserviceScaledObject(twinServiceParameters TwinServiceParameters) *ScaledObject {
+ 	twinInterface := twinServiceParameters.TwinInterface
+ 	twinInterfaceName := twinInterface.ObjectMeta.Name
++	broker := twinServiceParameters.Broker
++	policy := resolveScalingPolicy(twinInterface)
+ 	pollingInterval := scaledObjectPollingIntervalSecs
+ 	cooldownPeriod := scaledObjectCooldownPeriodSecs
+-	minReplicas := scaledObjectMinReplicaCount
+-	maxReplicas := scaledObjectMaxReplicaCount
++	minReplicas, maxReplicas := scaledObjectReplicaBounds(twinInterface)
++
++	annotations := thesisRQAnnotations("RQ3", "H1,H2")
++	var triggers []ScaleTriggers
++
++	switch policy {
++	case dtdv0.ScalingPolicyDrainTime:
++		// The baseline arm. One trigger, no reactive queue-length floor
++		// alongside it: the point of this comparator is KEDA's own
++		// strongest built-in policy on its own terms, and adding a second
++		// trigger would make it a hybrid rather than the thing being
++		// compared against.
++		pollingInterval = drainTimePollingIntervalSecs
++		annotations = map[string]string{
++			"thesis/rq":         "RQ3 (baseline comparator only)",
++			"thesis/hypotheses": "H1,H2 (comparator, not Ours)",
++			"thesis/baseline":   "true",
++		}
++		triggers = []ScaleTriggers{
++			{
++				Type: "rabbitmq",
++				Name: "eqct",
++				// Absolute, not averaged across replicas: an expected
++				// drain time is a property of the queue, not of each pod.
++				MetricType: "Value",
++				Metadata: map[string]string{
++					// ExpectedQueueConsumptionTime is HTTP-management-API
++					// only (KEDA docs: the modes MessageRate,
++					// DeliverGetRate, PublishedToDeliveredRatio and
++					// ExpectedQueueConsumptionTime "require http protocol").
++					"protocol":  "http",
++					"mode":      "ExpectedQueueConsumptionTime",
++					"value":     drainTimeTargetSeconds,
++					"queueName": t.microserviceQueueName(twinInterfaceName, broker),
++					"vhostName": "/",
++				},
++				AuthenticationRef: &AuthenticationRef{
++					Name: t.httpTriggerAuthName(twinInterfaceName),
++				},
++			},
++		}
++	case dtdv0.ScalingPolicyForecast:
++		annotations["thesis/variant"] = "predictive"
++		triggers = []ScaleTriggers{
++			t.queueLengthTrigger(twinInterfaceName, broker, "reactive-floor"),
++			{
++				Type: "metrics-api",
++				Name: "forecast-prescale",
++				Metadata: map[string]string{
++					"targetValue": forecastTargetValuePerReplica,
++					"url":         forecastMetricsAPIURL,
++					// src/forecaster/server.py's documented response shape:
++					// {"value": <float>}.
++					"valueLocation": "value",
++					// NO "method" key: KEDA's `method` selects where
++					// authenticationRef credentials go (header/query), not
++					// the HTTP verb, and keda-operator rejects "GET"
++					// outright -- confirmed live against KEDA v2.20.1,
++					// docs/bring-up-log.md. This endpoint needs no auth.
++				},
++			},
++		}
++	default:
++		triggers = []ScaleTriggers{t.queueLengthTrigger(twinInterfaceName, broker, "")}
++	}
++
++	labels := map[string]string{twinInterfaceLabel: twinInterfaceName}
++	if policy == dtdv0.ScalingPolicyDrainTime {
++		labels["thesis/role"] = "baseline-reactive-strongest"
++	}
+ 
+ 	return &ScaledObject{
+ 		TypeMeta: v1.TypeMeta{
+@@ -553,10 +758,14 @@ func (t *twinService) GetMicroserviceScaledObject(twinServiceParameters TwinServ
+ 			APIVersion: KedaAPIVersion,
+ 		},
+ 		ObjectMeta: v1.ObjectMeta{
++			// One name across all three policies, deliberately: they are
++			// alternate renderings of one logical object and must never
++			// coexist, because two ScaledObjects on one Deployment means
++			// two HPAs (ADR-0004).
+ 			Name:            twinInterfaceName + "-scaledobject",
+ 			Namespace:       twinInterface.ObjectMeta.Namespace,
+-			Labels:          map[string]string{twinInterfaceLabel: twinInterfaceName},
+-			Annotations:     thesisRQAnnotations("RQ3", "H1,H2"),
++			Labels:          labels,
++			Annotations:     annotations,
+ 			OwnerReferences: t.microserviceOwnerReferences(twinInterface),
+ 		},
+ 		Spec: ScaledObjectSpec{
+@@ -568,21 +777,7 @@ func (t *twinService) GetMicroserviceScaledObject(twinServiceParameters TwinServ
+ 			CooldownPeriod:  &cooldownPeriod,
+ 			MinReplicaCount: &minReplicas,
+ 			MaxReplicaCount: &maxReplicas,
+-			Triggers: []ScaleTriggers{
+-				{
+-					Type: "rabbitmq",
+-					Metadata: map[string]string{
+-						"protocol":  "amqp",
+-						"mode":      "QueueLength",
+-						"value":     scaledObjectQueueLengthValue,
+-						"queueName": t.microserviceQueueName(twinInterfaceName, twinServiceParameters.Broker),
+-						"vhostName": "/",
+-					},
+-					AuthenticationRef: &AuthenticationRef{
+-						Name: t.triggerAuthName(twinInterfaceName),
+-					},
+-				},
+-			},
++			Triggers:        triggers,
+ 		},
+ 	}
+ }

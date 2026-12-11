@@ -1,0 +1,76 @@
+# The Prometheus custom resource itself (prometheus-operator's own CRD,
+# applied separately -- see versions.env). Named `prometheus` and deployed
+# into `ktwin` specifically so the operator's auto-created governing
+# Service (`<name>-operated`, headless) comes out as
+# `prometheus-operated.ktwin.svc.cluster.local:9090` -- exactly what
+# eac/configmap.yaml already hardcodes as `prometheus.base_url`. See
+# serviceaccount.yaml's header for the full reasoning; do not rename
+# either without updating the other.
+#
+# Minimal profile (docs/bring-up-sprint.md: "Short retention (hours, not
+# days) and a modest scrape interval. Nothing here is a long-term
+# series"): 6h retention, one replica, modest resources. Not sized for,
+# or intended to survive as, the measurement campaign's own Prometheus --
+# ADR-0015 keeps that a separate, later concern on the Linux x86-64
+# machine.
+#
+# serviceMonitorSelector/serviceMonitorNamespaceSelector are both `{}`
+# (match every ServiceMonitor, in every namespace): a dev/bring-up
+# pragmatic choice, not a security posture -- this cluster is local,
+# single-tenant, and every ServiceMonitor that exists right now
+# (collector, forecaster) is one this thesis wrote and wants scraped
+# regardless of future label churn. Revisit with an explicit label
+# selector if this cluster ever stops being single-tenant.
+apiVersion: monitoring.coreos.com/v1
+kind: Prometheus
+metadata:
+  name: prometheus
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: prometheus
+spec:
+  serviceAccountName: prometheus
+  # Explicit, not the operator's own bundled default (v0.93.1 defaults to
+  # Prometheus v3.13.1, itself not even that operator release's latest
+  # compatible patch) -- this project pins every version explicitly and
+  # records why (versions.env's own convention), never relies on an
+  # implicit operator default.
+  version: v3.14.0
+  replicas: 1
+  retention: 6h
+  scrapeInterval: 30s
+  serviceMonitorSelector: {}
+  serviceMonitorNamespaceSelector: {}
+  podMonitorSelector: {}
+  podMonitorNamespaceSelector: {}
+  ruleSelector: {}
+  ruleNamespaceSelector: {}
+  # The kubelet/cAdvisor scrape jobs (kubelet-cadvisor-scrape.yaml). A
+  # ServiceMonitor cannot express these -- the kubelet has no Service --
+  # and the conventional alternative means editing the upstream operator
+  # Deployment to pass `--kubelet-service`; see that file's header for the
+  # full reasoning. Apply the Secret BEFORE this resource: a missing
+  # additionalScrapeConfigs secret makes the operator refuse to generate a
+  # config at all, which takes every existing target down with it.
+  additionalScrapeConfigs:
+    name: prometheus-additional-scrape-configs
+    key: additional-scrape-configs.yaml
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+  securityContext:
+    # runAsUser is explicit, not left to the image: prometheus-operator's
+    # own config-reloader sidecar image sets a non-numeric USER (`nobody`)
+    # in its Dockerfile, and the kubelet's runAsNonRoot check cannot verify
+    # a non-numeric user without introspecting the image -- it refuses to
+    # start instead ("container has runAsNonRoot and image has
+    # non-numeric user (nobody), cannot verify user is non-root"),
+    # confirmed live 04/09/2026. 65534 is the conventional "nobody" UID
+    # both this image and Prometheus's own upstream image already run as.
+    runAsNonRoot: true
+    runAsUser: 65534
+    fsGroup: 2000

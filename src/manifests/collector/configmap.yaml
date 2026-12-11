@@ -1,0 +1,72 @@
+# Baseline configuration for the thesis-controlled one-neighbourhood Smart City workload.
+# Cadence and T_d provenance: experiments/scenarios/smart-city-cadence.json; ADR-0020.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: odte-collector-config
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: odte-collector
+    app.kubernetes.io/part-of: ktwin-operator
+data:
+  config.json: |
+    {
+      "window_seconds": 60,
+      "listen_host": "0.0.0.0",
+      "listen_port": 8080,
+      "histogram_buckets": [
+        0.01,
+        0.02,
+        0.05,
+        0.075,
+        0.1,
+        0.15,
+        0.2,
+        0.3,
+        0.5,
+        0.75,
+        1.0,
+        1.5,
+        2.0,
+        3.0,
+        5.0,
+        10.0,
+        30.0,
+        60.0,
+        120.0,
+        300.0,
+        600.0
+      ],
+      "interfaces": {
+        "ngsi-ld-city-parkingspot": {
+          "desired_timeliness_td": 2.0,
+          "nominal_update_period": 30.0,
+          "enable_dt_to_pt": false
+        },
+        "ngsi-ld-city-streetlight": {
+          "desired_timeliness_td": 1.0,
+          "nominal_update_period": 10.0,
+          "enable_dt_to_pt": false
+        },
+        "ngsi-ld-city-device": {
+          "desired_timeliness_td": 1.0,
+          "nominal_update_period": 10.0,
+          "enable_dt_to_pt": false
+        }
+      },
+      "instance_interface_map": {
+        "ngsi-ld-city-parkingspot-001": "ngsi-ld-city-parkingspot",
+        "ngsi-ld-city-streetlight-001": "ngsi-ld-city-streetlight",
+        "ngsi-ld-city-streetlight-002": "ngsi-ld-city-streetlight",
+        "ngsi-ld-city-streetlight-003": "ngsi-ld-city-streetlight",
+        "ngsi-ld-city-streetlight-004": "ngsi-ld-city-streetlight",
+        "ngsi-ld-city-streetlight-005": "ngsi-ld-city-streetlight",
+        "ngsi-ld-city-streetlight-006": "ngsi-ld-city-streetlight",
+        "ngsi-ld-city-streetlight-007": "ngsi-ld-city-streetlight",
+        "ngsi-ld-city-streetlight-008": "ngsi-ld-city-streetlight",
+        "ngsi-ld-city-streetlight-009": "ngsi-ld-city-streetlight",
+        "ngsi-ld-city-streetlight-010": "ngsi-ld-city-streetlight",
+        "ngsi-ld-city-device-001": "ngsi-ld-city-device"
+      },
+      "interface_parent_map": {}
+    }

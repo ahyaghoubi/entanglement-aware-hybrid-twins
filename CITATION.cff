@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata from this file."
+type: software
+title: "Entanglement-aware hybrid execution for serverless digital twins"
+abstract: >-
+  An extension of the KTWIN serverless digital twin platform in which each
+  twin can run either as a scale-to-zero serverless function or as a
+  long-lived microservice, and switch between the two at runtime when its
+  Overall Digital Twin Entanglement (ODTE) with the physical twin degrades.
+  Includes the ODTE Collector, the Entanglement-Aware Controller, the
+  forecaster, the operator patches, the measurement-campaign harness, the
+  registered analysis plans and the analysis pipeline.
+authors:
+  - family-names: Yaghoubi
+    given-names: Amirhossein
+version: 1.0.0
+license: Apache-2.0
+repository-code: "https://github.com/ahyaghoubi/entanglement-aware-hybrid-twins"
+keywords:
+  - digital twin
+  - serverless
+  - microservices
+  - Kubernetes
+  - Knative
+  - KEDA
+  - entanglement
+  - ODTE

@@ -1,0 +1,86 @@
+# k3d cluster topology for the emulated cloud-to-edge testbed.
+# NOT YET APPLIED to any cluster (as of 03/09/2026): the development laptop
+# now has k3d/docker and an active bring-up (see docs/bring-up-log.md), but
+# has so far used k3d-cluster-minimal.yaml's trimmed 2-node shape (no edge
+# tier needed yet). Switch to this file for Tier 3's placement work, and
+# update this note when it is actually applied.
+#
+# Mechanism: ADR-0010 item 2 -- "two labelled node groups (tier=cloud,
+# tier=edge) in k3d, with tc netem shaping the inter-tier link. Topology
+# capped at six emulated nodes." This file provisions exactly 6 nodes (1
+# server + 3 cloud agents + 2 edge agents) and labels them; the `tc netem`
+# shaping itself is out of this package's scope (ADR-0010 Consequences:
+# "The tc netem profiles and the calibration script live in
+# experiments/configs/netem/").
+#
+# KubeEdge is deliberately NOT used (ADR-0010 item 3: "KubeEdge is removed
+# from the critical path ... named as future work / a realism upgrade
+# only").
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: ktwin-thesis
+servers: 1
+# 4 agents: 2 more cloud-tier + 2 edge-tier = 5 nodes total with the server,
+# within ADR-0010's "capped at six emulated nodes" ceiling (room to add one
+# more edge agent later without breaching the cap).
+agents: 4
+# See k3d-cluster-minimal.yaml's own comment on this line: v1.30.4-k3s1 (this
+# file's original, undocumented value) fails Knative Serving v1.22.1's
+# minimum-Kubernetes-version gate ("need at least 1.34.0-0"), discovered
+# 03/09/2026 bringing up the minimal topology first. v1.35.5-k3s1 is k3d
+# 5.9.0's own bundled default, pinned explicitly here too for the same
+# reason: kept in step with the minimal file so switching between them for
+# Tier 3 does not also silently change the Kubernetes version underneath.
+image: rancher/k3s:v1.35.5-k3s1
+network: ktwin-thesis-net
+options:
+  k3d:
+    wait: true
+    timeout: "120s"
+    disableLoadbalancer: false
+  k3s:
+    extraArgs:
+      # k3s ships Traefik by default; Knative Serving's networking layer here
+      # is Kourier, not Traefik or Istio (bring-up-sprint.md's minimal
+      # profile), and running both fights over the same LoadBalancer-shaped
+      # Service. Disabled at cluster-create time rather than uninstalled
+      # afterward, so the checked-in config is what was actually applied
+      # (found and fixed the same way on k3d-cluster-minimal.yaml first --
+      # see docs/bring-up-log.md).
+      - arg: "--disable=traefik"
+        nodeFilters:
+          - server:0
+      # The control-plane node and the first two agents form the cloud
+      # tier -- where the ODTE Collector, EAC, forecaster and (by default)
+      # every Twin Interface run (docs/design.md's default placement).
+      - arg: "--node-label=tier=cloud"
+        nodeFilters:
+          - server:0
+          - agent:0
+          - agent:1
+      # Upstream ktwin-operator's OWN manifests (hack/brokers/rabbitmq-cluster,
+      # hack/redis) hardcode nodeAffinity/nodeSelector on this exact key/value
+      # -- found 03/09/2026 reading them directly, not this thesis's own
+      # convention. Applied to the cloud tier alongside tier=cloud, the same
+      # fix made first on k3d-cluster-minimal.yaml (see docs/bring-up-log.md).
+      # Not applied to the edge tier below: nothing read from upstream so far
+      # gives it an "edge" node-label convention -- KTWIN's own reproduced
+      # scenario is cloud-only, and the edge tier is this thesis's own
+      # ADR-0010 addition on top of it.
+      - arg: "--node-label=ktwin-node=core"
+        nodeFilters:
+          - server:0
+          - agent:0
+          - agent:1
+      # The remaining two agents form the edge tier -- the only tier the
+      # EAC's placement action (eac/plan.py::_rule_placement_edge, gated
+      # behind PolicyConfig.placement_enabled) ever moves a latency-critical,
+      # below-target Twin Interface toward (ADR-0010 item 5 / ADR-0006).
+      - arg: "--node-label=tier=edge"
+        nodeFilters:
+          - agent:2
+          - agent:3
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true

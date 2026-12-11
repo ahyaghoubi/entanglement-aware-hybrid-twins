@@ -1,0 +1,66 @@
+# The RabbitMQ broker for KTWIN's own base platform, trimmed for the 2-node
+# minimal bring-up cluster (docs/bring-up-sprint.md's minimal profile) --
+# NOT this thesis's own additive layer (that is src/manifests/collector/ and
+# src/manifests/eac/), and NOT vanilla KTWIN's own spec either.
+#
+# Extracted 03/09/2026 from the live cluster (`kubectl get rabbitmqcluster
+# rabbitmq -n ktwin -o yaml`, status/metadata stripped) after it was first
+# applied by hand during bring-up -- see docs/bring-up-log.md for the full
+# story, including three real RabbitMQ/MQTT version-drift bugs found and
+# fixed to get here (mqtt.default_user/mqtt.default_pass are not real keys;
+# mqtt.subscription_ttl was removed in RabbitMQ 3.13, replaced by
+# mqtt.max_session_expiry_interval_seconds in seconds not ms; the Cluster
+# Operator's own auto-generated default user meant anonymous MQTT needed a
+# real Topology-Operator User, not a default_user/default_pass override --
+# see rabbitmq-mqtt-user.yaml).
+#
+# Trimmed from upstream ktwin-operator's own hack/brokers/rabbitmq-cluster/
+# rabbitmq-cluster.yaml: that file asks for 4 replicas, 2-3 CPU / 12Gi
+# memory each, and a nodeAffinity requiring a node labelled
+# ktwin-node=core -- correct for a dedicated multi-node deployment, not a
+# 24 GB laptop. Kept the MQTT plugin and config (load-bearing for the
+# device simulator), replicas dropped to 1 and resources reduced. The
+# 512 MiB smoke-test limit blocked publishers at its ~246 MiB watermark
+# during the mixed burst rehearsal, so the campaign pilot uses 1 GiB.
+# nodeAffinity dropped entirely: both k3d nodes already carry
+# ktwin-node=core (src/manifests/platform/k3d-cluster-minimal.yaml), so an
+# explicit affinity adds nothing on a cluster this small.
+#
+# Apply order: after the RabbitMQ Cluster and Messaging Topology Operators
+# (docs/bring-up-log.md's "RabbitMQ operators" section) and cert-manager
+# (both operators' own admission webhooks need it -- also documented
+# there). Apply this file, then rabbitmq-mqtt-user.yaml, then
+# rabbitmq-broker.yaml.
+apiVersion: rabbitmq.com/v1beta1
+kind: RabbitmqCluster
+metadata:
+  name: rabbitmq
+  namespace: ktwin
+spec:
+  replicas: 1
+  # RABBITMQ_BROKER_VERSION in versions.env: the Cluster Operator's own
+  # current default at the version pinned there (RABBITMQ_CLUSTER_OPERATOR_VERSION)
+  # -- pinned explicitly here now that this is a committed file, rather than
+  # left to "whatever the operator defaults to today".
+  image: rabbitmq:4.3.4-management
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: "1"
+      # Operator-enforced: memory request and limit must be equal (found
+      # the hard way on an earlier throwaway smoke-test cluster -- see
+      # docs/bring-up-log.md's RabbitMQ operator smoke-test entry).
+      memory: 1Gi
+  rabbitmq:
+    additionalPlugins:
+      - rabbitmq_mqtt
+    additionalConfig: |
+      mqtt.allow_anonymous  = true
+      anonymous_login_user  = ktwin
+      anonymous_login_pass  = ktwin
+      mqtt.vhost            = /
+      mqtt.exchange         = amq.topic
+      mqtt.max_session_expiry_interval_seconds = 86400
+      mqtt.prefetch         = 10

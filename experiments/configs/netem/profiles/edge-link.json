@@ -1,0 +1,16 @@
+{
+  "note": "tc netem profile for the cloud-edge link (ADR-0010: two labelled node groups, tier=cloud / tier=edge, in k3d; tc netem shapes the inter-tier link; topology capped at six emulated nodes). Read by experiments/configs/netem/calibrate.sh.",
+  "id": "edge-link",
+  "interface": "veth-edge0",
+  "delay_ms": 40.0,
+  "jitter_ms": 5.0,
+  "loss_pct": 1.0,
+  "calibration": {
+    "tool": "ping",
+    "cross_check_tool": "iperf3",
+    "sample_count": 20,
+    "tolerance_fraction": 0.15,
+    "note": "delay/loss verified against these configured values with ping/iperf3 before each campaign (ADR-0010); qdiscs shape egress only, so both link endpoints get a matching netem qdisc to apply delay in both directions."
+  },
+  "doc_ref": "docs/decisions/ADR-0010-edge-emulation-confirmed.md"
+}

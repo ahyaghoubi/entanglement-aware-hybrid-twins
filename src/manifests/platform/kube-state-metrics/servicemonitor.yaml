@@ -1,0 +1,17 @@
+# Scraped at the harness's step (15 s) so a replica change is resolved to one
+# sample, which the reaction-time observable's boundary rule relies on.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: kube-state-metrics
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: kube-state-metrics
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kube-state-metrics
+  endpoints:
+    - port: http-metrics
+      interval: 15s
+      honorLabels: true

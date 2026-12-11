@@ -1,0 +1,69 @@
+# Minimal bring-up trim of k3d-cluster.yaml, for the FIRST cluster bring-up
+# on the 24 GB development laptop (docs/bring-up-sprint.md "The minimal
+# profile, concretely": "1 server + 1 agent for the first bring-up. Add the
+# second agent (tier=edge) only when starting the placement work — fewer
+# nodes, less overhead"). This is not a competing design decision: ADR-0010's
+# six-node cloud/edge topology is unchanged and still lives in
+# k3d-cluster.yaml. Use THIS file through milestone M1 (KTWIN reproduced, one
+# neighbourhood) and Tier 2 (collector, CRD extension, KEDA, EAC --dry-run —
+# none of which need an edge tier); switch to k3d-cluster.yaml only when
+# starting Tier 3 item 10 (the placement action / edge tier).
+#
+# First applied 03/09/2026 -- see docs/bring-up-log.md for the running
+# record of what happened each time this file (or k3d-cluster.yaml) is used.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: ktwin-thesis
+servers: 1
+agents: 1
+# v1.35.5-k3s1 -- k3d 5.9.0's own bundled default (`k3d version` prints it),
+# pinned explicitly rather than left implicit so a future k3d version
+# changing its default cannot silently change this cluster's Kubernetes
+# version. NOT v1.30.4-k3s1 (this file's original value, changed 03/09/2026):
+# Knative Serving v1.22.1 refuses to start against it --
+# "kubernetes version \"1.30.4+k3s1\" is not compatible, need at least
+# \"1.34.0-0\"" (sharedmain's version gate, both `controller` and `webhook`).
+# v1.30.4-k3s1 was never itself a documented pin (no ADR, no versions.env
+# entry) -- just a hardcoded value nobody had reason to question until
+# Knative actually refused to start against it.
+image: rancher/k3s:v1.35.5-k3s1
+network: ktwin-thesis-net
+options:
+  k3d:
+    wait: true
+    timeout: "120s"
+    disableLoadbalancer: false
+  k3s:
+    extraArgs:
+      # k3s ships Traefik by default; Knative Serving's networking layer here
+      # is Kourier, not Traefik or Istio (bring-up-sprint.md's minimal
+      # profile), and running both fights over the same LoadBalancer-shaped
+      # Service. Disabled at cluster-create time rather than uninstalled
+      # afterward, so the checked-in config is what was actually applied.
+      - arg: "--disable=traefik"
+        nodeFilters:
+          - server:0
+      # Single tier for the minimal bring-up -- everything is "cloud" until
+      # the edge tier is added back (see header). Matches k3d-cluster.yaml's
+      # default-placement labelling so manifests do not need a bring-up-only
+      # variant.
+      - arg: "--node-label=tier=cloud"
+        nodeFilters:
+          - server:0
+          - agent:0
+      # Upstream ktwin-operator's OWN manifests (hack/brokers/rabbitmq-cluster,
+      # hack/redis) hardcode nodeAffinity/nodeSelector on this exact key/value
+      # -- found 03/09/2026 reading them directly, not this thesis's own
+      # convention. Applied alongside tier=cloud rather than instead of it, so
+      # upstream KTWIN manifests and this thesis's ADR-0010 tier semantics are
+      # both schedulable without rewriting either. First added to a running
+      # cluster imperatively (`kubectl label node ... ktwin-node=core`);
+      # folded in here so a recreate does not silently lose it.
+      - arg: "--node-label=ktwin-node=core"
+        nodeFilters:
+          - server:0
+          - agent:0
+  kubeconfig:
+    updateDefaultKubeconfig: true
+    switchCurrentContext: true

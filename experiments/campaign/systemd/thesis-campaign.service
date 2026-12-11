@@ -1,0 +1,27 @@
+# Unattended campaign start/resume (experiments/campaign/resume.py). Starts at
+# boot, so a power cut costs at most the run in progress; retries every 5 min
+# after any failure, forever. Enable it only while a campaign is configured
+# in /etc/thesis-campaign.conf; it exits at once once _campaign/COMPLETE exists.
+[Unit]
+Description=Thesis measurement campaign (resumes after power cuts)
+After=docker.service network-online.target thesis-prometheus-forward.service
+Wants=docker.service network-online.target thesis-prometheus-forward.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+WorkingDirectory=/home/softwarelab/work/masterthesis
+Environment=PYTHONPATH=src:experiments
+Environment=HOME=/root
+Environment=PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/home/softwarelab/work/venv/bin/python3 -m campaign.resume
+Restart=on-failure
+RestartSec=300
+# The harness orchestrates; it runs no load itself (load runs in
+# generator.slice). Keep it off the cluster's cores anyway (ADR-0021).
+AllowedCPUs=0-3
+StandardOutput=append:/home/softwarelab/work/campaign.log
+StandardError=append:/home/softwarelab/work/campaign.log
+
+[Install]
+WantedBy=multi-user.target

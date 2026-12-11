@@ -1,0 +1,98 @@
+# Baseline configuration for the thesis-controlled one-neighbourhood Smart City workload.
+# Cadence and T_d provenance: experiments/scenarios/smart-city-cadence.json; ADR-0020.
+# target_utilisation is rho* (ADR-0038 Decision 1, Knative's default 0.70):
+# every floor the EAC sets is ceil(arrivals / (capacity_hz x rho*)) (ADR-0039).
+# switch_sustain_seconds is two control periods of serverless exhausted and
+# the twin behind before a switch (ADR-0039 Decision 3). Both equal the code
+# defaults; stated here so the deployed value is visible.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: eac-config
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: eac
+    app.kubernetes.io/part-of: ktwin-operator
+data:
+  config.json: |
+    {
+      "interfaces": {
+        "ngsi-ld-city-parkingspot": {
+          "odte_target": 0.95,
+          "desired_timeliness_td": 2.0,
+          "min_replicas": 0,
+          "max_replicas": 10,
+          "latency_critical": false,
+          "allowed_modes": [
+            "serverless",
+            "microservice"
+          ],
+          "queue_name": "ktwin.ngsi-ld-city-parkingspot.{broker_uid}",
+          "queue_vhost": "/",
+          "initial_mode": "serverless",
+          "initial_tier": "cloud"
+        },
+        "ngsi-ld-city-streetlight": {
+          "odte_target": 0.95,
+          "desired_timeliness_td": 1.0,
+          "min_replicas": 0,
+          "max_replicas": 10,
+          "latency_critical": false,
+          "allowed_modes": [
+            "serverless",
+            "microservice"
+          ],
+          "queue_name": "ktwin.ngsi-ld-city-streetlight.{broker_uid}",
+          "queue_vhost": "/",
+          "initial_mode": "serverless",
+          "initial_tier": "cloud"
+        },
+        "ngsi-ld-city-device": {
+          "odte_target": 0.95,
+          "desired_timeliness_td": 1.0,
+          "min_replicas": 0,
+          "max_replicas": 10,
+          "latency_critical": false,
+          "allowed_modes": [
+            "serverless",
+            "microservice"
+          ],
+          "queue_name": "ktwin.ngsi-ld-city-device.{broker_uid}",
+          "queue_vhost": "/",
+          "initial_mode": "serverless",
+          "initial_tier": "cloud"
+        }
+      },
+      "graph": {
+        "ngsi-ld-city-parkingspot": [],
+        "ngsi-ld-city-streetlight": [],
+        "ngsi-ld-city-device": []
+      },
+      "policy": {
+        "placement_enabled": true,
+        "forecast_enabled": false,
+        "target_utilisation": 0.7,
+        "switch_sustain_seconds": 120
+      },
+      "prometheus": {
+        "base_url": "http://prometheus-operated.ktwin.svc.cluster.local:9090"
+      },
+      "rabbitmq": {
+        "base_url": "http://rabbitmq.ktwin.svc.cluster.local:15672",
+        "username_env": "RABBITMQ_MANAGEMENT_USERNAME",
+        "password_env": "RABBITMQ_MANAGEMENT_PASSWORD"
+      },
+      "forecaster": {
+        "base_url": "http://forecaster.ktwin.svc.cluster.local:8082"
+      },
+      "kubernetes": {
+        "namespace": "ktwin",
+        "api": {
+          "twin_interface_group": "dtd.ktwin",
+          "twin_interface_version": "v0",
+          "twin_interface_plural": "twininterfaces"
+        }
+      },
+      "period_seconds": 30,
+      "jitter_seconds": 5
+    }

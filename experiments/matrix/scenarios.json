@@ -1,0 +1,789 @@
+{
+  "version": 2,
+  "note": "Amended 23/09/2026 before campaign measurements: one-neighbourhood ramp, burst and device dropout are the core matrix; five-neighbourhood scenarios remain contingent on capacity and live publisher fidelity. See ADR-0020.",
+  "scenarios": [
+    {
+      "id": "smart-city-1n-steady-ramp",
+      "kind": "load_shape",
+      "label": "Steady ramp, 1 neighbourhood",
+      "workload": "smart-city-1n",
+      "contingent": false,
+      "duration_seconds": 900,
+      "arrival_rate_profile": {
+        "type": "ramp",
+        "start_rate_hz": 5.0,
+        "end_rate_hz": 40.0,
+        "shape": "linear"
+      },
+      "degradation_injector": null,
+      "seed_policy": {
+        "shared_within_ab_pair": true,
+        "vary_across_blocks": true,
+        "description": "identical arrival sequence within an A/B pair (both systems replay the same trace slice); seeds varied across blocks (docs/evaluation.md, Method & rigour)"
+      },
+      "serves": {
+        "rqs": [
+          "RQ2",
+          "RQ3"
+        ],
+        "hypotheses": [
+          "H1",
+          "H2",
+          "H3",
+          "H5"
+        ]
+      },
+      "generator": {
+        "http": {
+          "tool": "k6",
+          "config": "experiments/configs/k6/ramp.js",
+          "cross_check_tool": "wrk2",
+          "cross_check_config": "experiments/configs/wrk2/invoke.sh"
+        },
+        "queue": {
+          "tool": "smart-city-mqtt",
+          "config": "experiments/scenarios/smart-city-cadence.json"
+        }
+      },
+      "doc_ref": "docs/evaluation.md#load-generation--benchmarking-tooling"
+    },
+    {
+      "id": "smart-city-5n-steady-ramp",
+      "kind": "load_shape",
+      "label": "Steady ramp, 5 neighbourhoods",
+      "workload": "smart-city-5n",
+      "contingent": true,
+      "duration_seconds": 900,
+      "arrival_rate_profile": {
+        "type": "ramp",
+        "start_rate_hz": 20.0,
+        "end_rate_hz": 160.0,
+        "shape": "linear"
+      },
+      "degradation_injector": null,
+      "seed_policy": {
+        "shared_within_ab_pair": true,
+        "vary_across_blocks": true,
+        "description": "identical arrival sequence within an A/B pair (both systems replay the same trace slice); seeds varied across blocks (docs/evaluation.md, Method & rigour)"
+      },
+      "serves": {
+        "rqs": [
+          "RQ2",
+          "RQ3"
+        ],
+        "hypotheses": [
+          "H1",
+          "H2",
+          "H3",
+          "H5"
+        ]
+      },
+      "generator": {
+        "http": {
+          "tool": "k6",
+          "config": "experiments/configs/k6/ramp.js",
+          "cross_check_tool": null,
+          "cross_check_config": null
+        },
+        "queue": {
+          "tool": "smart-city-mqtt",
+          "config": "experiments/scenarios/smart-city-cadence.json"
+        }
+      },
+      "doc_ref": "docs/evaluation.md#load-generation--benchmarking-tooling"
+    },
+    {
+      "id": "smart-city-5n-burst",
+      "kind": "load_shape",
+      "label": "Burst load, 5 neighbourhoods",
+      "workload": "smart-city-5n",
+      "contingent": true,
+      "duration_seconds": 900,
+      "arrival_rate_profile": {
+        "type": "burst",
+        "baseline_rate_hz": 20.0,
+        "burst_rate_hz": 160.0,
+        "burst_duration_seconds": 30,
+        "burst_count": 4,
+        "shape": "step"
+      },
+      "degradation_injector": null,
+      "seed_policy": {
+        "shared_within_ab_pair": true,
+        "vary_across_blocks": true,
+        "description": "identical arrival sequence within an A/B pair (both systems replay the same trace slice); seeds varied across blocks (docs/evaluation.md, Method & rigour)"
+      },
+      "serves": {
+        "rqs": [
+          "RQ3"
+        ],
+        "hypotheses": [
+          "H1",
+          "H2",
+          "H5"
+        ]
+      },
+      "generator": {
+        "http": {
+          "tool": "k6",
+          "config": "experiments/configs/k6/burst.js",
+          "cross_check_tool": "wrk2",
+          "cross_check_config": "experiments/configs/wrk2/invoke.sh"
+        },
+        "queue": {
+          "tool": "smart-city-mqtt",
+          "config": "experiments/scenarios/smart-city-cadence.json"
+        }
+      },
+      "doc_ref": "docs/evaluation.md#load-generation--benchmarking-tooling"
+    },
+    {
+      "id": "smart-city-5n-diurnal-replay",
+      "kind": "load_shape",
+      "label": "Diurnal replay (realistic shape), 5 neighbourhoods",
+      "workload": "smart-city-5n",
+      "contingent": true,
+      "duration_seconds": 1440,
+      "arrival_rate_profile": {
+        "type": "trace_replay",
+        "trace_source": "huawei-private-requests-second-2023",
+        "compression": "24h->24min",
+        "note": "Contingent until a pinned Huawei 2023 private-cloud source slice, capacity scale and persistent MQTT replay are validated. The per-minute Azure 2019 trace is never interpolated to sub-minute bursts (docs/evaluation.md)."
+      },
+      "degradation_injector": null,
+      "seed_policy": {
+        "shared_within_ab_pair": true,
+        "vary_across_blocks": true,
+        "description": "identical arrival sequence within an A/B pair (both systems replay the same trace slice); seeds varied across blocks (docs/evaluation.md, Method & rigour)"
+      },
+      "serves": {
+        "rqs": [
+          "RQ2",
+          "RQ3"
+        ],
+        "hypotheses": [
+          "H1",
+          "H3",
+          "H5"
+        ]
+      },
+      "generator": {
+        "http": null,
+        "queue": {
+          "tool": "mqtt-replay",
+          "config": "experiments/configs/emqtt-bench/diurnal.json"
+        }
+      },
+      "doc_ref": "docs/evaluation.md#load-generation--benchmarking-tooling"
+    },
+    {
+      "id": "smart-city-5n-device-dropout",
+      "kind": "degradation",
+      "label": "Device drop-out, 5 neighbourhoods",
+      "workload": "smart-city-5n",
+      "contingent": true,
+      "duration_seconds": 900,
+      "arrival_rate_profile": {
+        "type": "ramp",
+        "start_rate_hz": 20.0,
+        "end_rate_hz": 160.0,
+        "shape": "linear"
+      },
+      "degradation_injector": {
+        "ref": "device-dropout",
+        "onset_seconds": 300,
+        "duration_seconds": 300,
+        "target_fraction_override": null
+      },
+      "seed_policy": {
+        "shared_within_ab_pair": true,
+        "vary_across_blocks": true,
+        "description": "identical arrival sequence and identical drop-out schedule within an A/B pair; seeds varied across blocks (docs/evaluation.md, Method & rigour)"
+      },
+      "serves": {
+        "rqs": [
+          "RQ1",
+          "RQ2"
+        ],
+        "hypotheses": [
+          "H2",
+          "H4",
+          "H5"
+        ]
+      },
+      "generator": {
+        "http": null,
+        "queue": {
+          "tool": "smart-city-mqtt",
+          "config": "experiments/scenarios/smart-city-cadence.json"
+        }
+      },
+      "doc_ref": "docs/evaluation.md#workload--use-case"
+    },
+    {
+      "id": "smart-city-1n-edge-latency-loss",
+      "kind": "degradation",
+      "label": "Network latency/loss injection on the cloud-edge link, 1 neighbourhood (RQ4, contingent)",
+      "workload": "smart-city-1n",
+      "contingent": true,
+      "duration_seconds": 900,
+      "arrival_rate_profile": {
+        "type": "ramp",
+        "start_rate_hz": 5.0,
+        "end_rate_hz": 40.0,
+        "shape": "linear"
+      },
+      "degradation_injector": {
+        "ref": "network-latency-loss",
+        "onset_seconds": 300,
+        "duration_seconds": 300,
+        "target_fraction_override": null
+      },
+      "seed_policy": {
+        "shared_within_ab_pair": true,
+        "vary_across_blocks": true,
+        "description": "identical arrival sequence and identical netem schedule within an A/B pair; seeds varied across blocks (docs/evaluation.md, Method & rigour)"
+      },
+      "serves": {
+        "rqs": [
+          "RQ1",
+          "RQ4"
+        ],
+        "hypotheses": [
+          "H2",
+          "H4",
+          "H5"
+        ]
+      },
+      "generator": {
+        "http": null,
+        "queue": {
+          "tool": "smart-city-mqtt",
+          "config": "experiments/scenarios/smart-city-cadence.json"
+        }
+      },
+      "doc_ref": "ADR-0010; docs/evaluation.md#traceability-rq--hypothesis--mechanism--experiment--metric"
+    },
+    {
+      "id": "smart-city-1n-burst",
+      "kind": "load_shape",
+      "label": "Burst load, 1 neighbourhood",
+      "workload": "smart-city-1n",
+      "contingent": false,
+      "duration_seconds": 900,
+      "arrival_rate_profile": {
+        "type": "burst",
+        "baseline_rate_hz": 5.0,
+        "burst_rate_hz": 40.0,
+        "burst_duration_seconds": 30,
+        "burst_count": 4,
+        "shape": "step"
+      },
+      "degradation_injector": null,
+      "seed_policy": {
+        "shared_within_ab_pair": true,
+        "vary_across_blocks": true,
+        "description": "identical arrival sequence within an A/B pair (both systems replay the same trace slice); seeds varied across blocks (docs/evaluation.md, Method & rigour)"
+      },
+      "serves": {
+        "rqs": [
+          "RQ3"
+        ],
+        "hypotheses": [
+          "H1",
+          "H2",
+          "H5"
+        ]
+      },
+      "generator": {
+        "http": {
+          "tool": "k6",
+          "config": "experiments/configs/k6/burst.js",
+          "cross_check_tool": "wrk2",
+          "cross_check_config": "experiments/configs/wrk2/invoke.sh"
+        },
+        "queue": {
+          "tool": "smart-city-mqtt",
+          "config": "experiments/scenarios/smart-city-cadence.json"
+        }
+      },
+      "doc_ref": "docs/evaluation.md#load-generation--benchmarking-tooling"
+    },
+    {
+      "id": "smart-city-1n-device-dropout",
+      "kind": "degradation",
+      "label": "Device drop-out, 1 neighbourhood",
+      "workload": "smart-city-1n",
+      "contingent": false,
+      "duration_seconds": 900,
+      "arrival_rate_profile": {
+        "type": "ramp",
+        "start_rate_hz": 5.0,
+        "end_rate_hz": 40.0,
+        "shape": "linear"
+      },
+      "degradation_injector": {
+        "ref": "device-dropout",
+        "onset_seconds": 300,
+        "duration_seconds": 300,
+        "target_fraction_override": null
+      },
+      "seed_policy": {
+        "shared_within_ab_pair": true,
+        "vary_across_blocks": true,
+        "description": "identical arrival sequence and identical drop-out schedule within an A/B pair; seeds varied across blocks (docs/evaluation.md, Method & rigour)"
+      },
+      "serves": {
+        "rqs": [
+          "RQ1",
+          "RQ2"
+        ],
+        "hypotheses": [
+          "H2",
+          "H4",
+          "H5"
+        ]
+      },
+      "generator": {
+        "http": null,
+        "queue": {
+          "tool": "smart-city-mqtt",
+          "config": "experiments/scenarios/smart-city-cadence.json"
+        }
+      },
+      "doc_ref": "docs/evaluation.md#workload--use-case"
+    },
+    {
+      "id": "smart-city-1n-capacity-pilot",
+      "kind": "load_shape",
+      "label": "Capacity pilot staircase (calibration only, never reported)",
+      "workload": "smart-city-1n",
+      "contingent": true,
+      "duration_seconds": 600,
+      "arrival_rate_profile": {
+        "type": "staircase",
+        "rate_is_load_only": true,
+        "steps": [
+          {
+            "rate_hz": 7.5,
+            "seconds": 120
+          },
+          {
+            "rate_hz": 15.0,
+            "seconds": 120
+          },
+          {
+            "rate_hz": 30.0,
+            "seconds": 120
+          },
+          {
+            "rate_hz": 60.0,
+            "seconds": 120
+          },
+          {
+            "rate_hz": 90.0,
+            "seconds": 120
+          }
+        ]
+      },
+      "degradation_injector": null,
+      "seed_policy": {
+        "shared_within_ab_pair": true,
+        "vary_across_blocks": true,
+        "description": "identical arrival sequence within an A/B pair; seeds varied across blocks (docs/evaluation.md, Method & rigour)"
+      },
+      "serves": {
+        "rqs": [],
+        "hypotheses": []
+      },
+      "generator": {
+        "http": null,
+        "queue": {
+          "tool": "smart-city-mqtt",
+          "config": "experiments/scenarios/smart-city-cadence-c2.json",
+          "work_ms": 15.0,
+          "load_interface": "ngsi-ld-city-parkingspot"
+        }
+      },
+      "doc_ref": "docs/campaign-2-plan.md#f-pilot-positive-control-not-a-reported-scenario",
+      "note": "Campaign 2 (ADR-0029). Calibration staircase, rates fixed in Hz (not multiples of mu1); campaign 2 placeholder mu1 = 15/s (one replica's capacity) and work_ms = 15 (one 250m replica then manages about 0.25 / 0.016 s = 15 events/s, matching mu1) are stand-ins until the capacity pilot (smart-city-1n-capacity-pilot) measures mu1; not campaign-ready until replaced. Rates are the parking spot's own (rate_is_load_only); device cadence comes on top. Calibration only: never named by a criterion."
+    },
+    {
+      "id": "smart-city-1n-capacity-burst",
+      "kind": "load_shape",
+      "label": "Capacity bursts, 1 neighbourhood",
+      "workload": "smart-city-1n",
+      "contingent": false,
+      "duration_seconds": 1800,
+      "arrival_rate_profile": {
+        "type": "burst_ramp",
+        "rate_is_load_only": true,
+        "base_rate_hz": 5.9,
+        "ramp_seconds": 60,
+        "ramp_to_hz": 29.4,
+        "hold_seconds": 90,
+        "hold_rate_hz": 58.8,
+        "cycles": 3,
+        "first_onset_seconds": 300,
+        "spacing_seconds": 420
+      },
+      "degradation_injector": null,
+      "seed_policy": {
+        "shared_within_ab_pair": true,
+        "vary_across_blocks": true,
+        "description": "identical arrival sequence within an A/B pair; seeds varied across blocks (docs/evaluation.md, Method & rigour)"
+      },
+      "serves": {
+        "rqs": [
+          "RQ2",
+          "RQ3"
+        ],
+        "hypotheses": [
+          "H1",
+          "H2",
+          "H4",
+          "H5"
+        ]
+      },
+      "generator": {
+        "http": null,
+        "queue": {
+          "tool": "smart-city-mqtt",
+          "config": "experiments/scenarios/smart-city-cadence-c2.json",
+          "work_ms": 15.0,
+          "load_interface": "ngsi-ld-city-parkingspot"
+        }
+      },
+      "doc_ref": "docs/campaign-2-plan.md",
+      "reaction_horizon_seconds": 150,
+      "note": "Campaign 2 (ADR-0029). Rates are multiples of mu1 = 14.7/s, one 250m replica's capacity at work_ms = 15, measured in the capacity pilot re-run of 05/10/2026 after ADR-0032 (calibration, not a result; docs/bring-up-log.md). Rates are the parking spot's own (rate_is_load_only); device cadence comes on top."
+    },
+    {
+      "id": "smart-city-1n-work-degradation",
+      "kind": "degradation",
+      "label": "Per-event work doubled, 1 neighbourhood",
+      "workload": "smart-city-1n",
+      "contingent": false,
+      "duration_seconds": 1800,
+      "arrival_rate_profile": {
+        "type": "ramp",
+        "rate_is_load_only": true,
+        "start_rate_hz": 8.8,
+        "end_rate_hz": 8.8,
+        "shape": "linear"
+      },
+      "degradation_injector": {
+        "ref": "work-scaling",
+        "onset_seconds": 300,
+        "duration_seconds": 240,
+        "factor_override": null
+      },
+      "seed_policy": {
+        "shared_within_ab_pair": true,
+        "vary_across_blocks": true,
+        "description": "identical arrival sequence within an A/B pair; seeds varied across blocks (docs/evaluation.md, Method & rigour)"
+      },
+      "serves": {
+        "rqs": [
+          "RQ2",
+          "RQ3"
+        ],
+        "hypotheses": [
+          "H2",
+          "H4"
+        ]
+      },
+      "generator": {
+        "http": null,
+        "queue": {
+          "tool": "smart-city-mqtt",
+          "config": "experiments/scenarios/smart-city-cadence-c2.json",
+          "work_ms": 15.0,
+          "load_interface": "ngsi-ld-city-parkingspot"
+        }
+      },
+      "doc_ref": "docs/campaign-2-plan.md",
+      "reaction_horizon_seconds": 240,
+      "note": "Campaign 2 (ADR-0029). Rates are multiples of mu1 = 14.7/s, one 250m replica's capacity at work_ms = 15, measured in the capacity pilot re-run of 05/10/2026 after ADR-0032 (calibration, not a result; docs/bring-up-log.md). Rates are the parking spot's own (rate_is_load_only); device cadence comes on top."
+    },
+    {
+      "id": "smart-city-1n-low-duty",
+      "kind": "load_shape",
+      "label": "Low duty cycle, 1 neighbourhood (H5)",
+      "workload": "smart-city-1n",
+      "contingent": false,
+      "duration_seconds": 3600,
+      "arrival_rate_profile": {
+        "type": "duty_cycle",
+        "rate_is_load_only": true,
+        "active_rate_hz": 5.9,
+        "idle_rate_hz": 0.0,
+        "active_seconds": 60,
+        "idle_seconds": 600,
+        "first_onset_seconds": 120
+      },
+      "degradation_injector": null,
+      "seed_policy": {
+        "shared_within_ab_pair": true,
+        "vary_across_blocks": true,
+        "description": "identical arrival sequence within an A/B pair; seeds varied across blocks (docs/evaluation.md, Method & rigour)"
+      },
+      "serves": {
+        "rqs": [
+          "RQ2"
+        ],
+        "hypotheses": [
+          "H5"
+        ]
+      },
+      "generator": {
+        "http": null,
+        "queue": {
+          "tool": "smart-city-mqtt",
+          "config": "experiments/scenarios/smart-city-cadence-c2.json",
+          "work_ms": 15.0,
+          "load_interface": "ngsi-ld-city-parkingspot"
+        }
+      },
+      "doc_ref": "docs/campaign-2-plan.md",
+      "note": "Campaign 2 (ADR-0029). Rates are multiples of mu1 = 14.7/s, one 250m replica's capacity at work_ms = 15, measured in the capacity pilot re-run of 05/10/2026 after ADR-0032 (calibration, not a result; docs/bring-up-log.md). Rates are the parking spot's own (rate_is_load_only); device cadence comes on top."
+    },
+    {
+      "id": "smart-city-1n-dropout-control",
+      "kind": "degradation",
+      "label": "Device drop-out negative control, 1 neighbourhood",
+      "workload": "smart-city-1n",
+      "contingent": false,
+      "duration_seconds": 1800,
+      "arrival_rate_profile": {
+        "type": "ramp",
+        "rate_is_load_only": true,
+        "start_rate_hz": 5.9,
+        "end_rate_hz": 5.9,
+        "shape": "linear"
+      },
+      "degradation_injector": {
+        "ref": "device-dropout",
+        "onset_seconds": 300,
+        "duration_seconds": 240,
+        "target_fraction_override": null
+      },
+      "seed_policy": {
+        "shared_within_ab_pair": true,
+        "vary_across_blocks": true,
+        "description": "identical arrival sequence within an A/B pair; seeds varied across blocks (docs/evaluation.md, Method & rigour)"
+      },
+      "serves": {
+        "rqs": [
+          "RQ1"
+        ],
+        "hypotheses": [
+          "H4"
+        ]
+      },
+      "generator": {
+        "http": null,
+        "queue": {
+          "tool": "smart-city-mqtt",
+          "config": "experiments/scenarios/smart-city-cadence-c2.json",
+          "work_ms": 15.0,
+          "load_interface": "ngsi-ld-city-parkingspot"
+        }
+      },
+      "doc_ref": "docs/campaign-2-plan.md",
+      "note": "Campaign 2 (ADR-0029). Rates are multiples of mu1 = 14.7/s, one 250m replica's capacity at work_ms = 15, measured in the capacity pilot re-run of 05/10/2026 after ADR-0032 (calibration, not a result; docs/bring-up-log.md). Rates are the parking spot's own (rate_is_load_only); device cadence comes on top."
+    },
+    {
+      "id": "smart-city-1n-sustained-overload",
+      "kind": "load_shape",
+      "label": "Sustained overload then quiet, 1 neighbourhood (campaign 3)",
+      "workload": "smart-city-1n",
+      "contingent": false,
+      "duration_seconds": 3300,
+      "arrival_rate_profile": {
+        "type": "staircase",
+        "rate_is_load_only": true,
+        "steps": [
+          {
+            "rate_hz": 5.9,
+            "seconds": 300
+          },
+          {
+            "rate_hz": 29.4,
+            "seconds": 1500
+          },
+          {
+            "rate_hz": 5.9,
+            "seconds": 1500
+          }
+        ]
+      },
+      "degradation_injector": null,
+      "seed_policy": {
+        "shared_within_ab_pair": true,
+        "vary_across_blocks": true,
+        "description": "identical arrival sequence within an A/B pair; seeds varied across blocks (docs/evaluation.md, Method & rigour)"
+      },
+      "serves": {
+        "rqs": [
+          "RQ2",
+          "RQ3"
+        ],
+        "hypotheses": [
+          "H1",
+          "H4",
+          "H5"
+        ]
+      },
+      "generator": {
+        "http": null,
+        "queue": {
+          "tool": "smart-city-mqtt",
+          "config": "experiments/scenarios/smart-city-cadence-c2.json",
+          "work_ms": 15.0,
+          "load_interface": "ngsi-ld-city-parkingspot"
+        }
+      },
+      "doc_ref": "docs/campaign-3-plan.md",
+      "note": "Campaign 3 (ADR-0036). Designed AFTER campaign 2's verdicts were read, to reach the EAC's own switch trigger (ADR-0034: parking spot arrivals above one replica's capacity_hz = 14.7/s for 600 s), which no campaign 2 scenario did. Rates reuse campaign 2's calibrated levels (base 5.9/s = 0.4 mu1; overload 29.4/s = 2 mu1, campaign 2's ramp peak) so nothing is re-tuned: 300 s at base, 1500 s of overload (switch expected near +900 s, leaving several hundred seconds in the microservice form), then 1500 s at base (ADR-0037: 900 s left the revert at the window edge in the controller pilot; the 600 s revert dwell restarts on any ODTE sample below 1.0). Rates are the parking spot's own (rate_is_load_only); device cadence comes on top."
+    },
+    {
+      "id": "smart-city-1n-device-capacity-pilot",
+      "kind": "load_shape",
+      "label": "Device capacity pilot staircase (calibration only, never reported)",
+      "workload": "smart-city-1n",
+      "contingent": true,
+      "duration_seconds": 600,
+      "arrival_rate_profile": {
+        "type": "staircase",
+        "rate_is_load_only": true,
+        "steps": [
+          {
+            "rate_hz": 7.5,
+            "seconds": 120
+          },
+          {
+            "rate_hz": 15.0,
+            "seconds": 120
+          },
+          {
+            "rate_hz": 30.0,
+            "seconds": 120
+          },
+          {
+            "rate_hz": 60.0,
+            "seconds": 120
+          },
+          {
+            "rate_hz": 90.0,
+            "seconds": 120
+          }
+        ]
+      },
+      "degradation_injector": null,
+      "seed_policy": {
+        "shared_within_ab_pair": true,
+        "vary_across_blocks": true,
+        "description": "identical arrival sequence within an A/B pair; seeds varied across blocks (docs/evaluation.md, Method & rigour)"
+      },
+      "serves": {
+        "rqs": [],
+        "hypotheses": []
+      },
+      "generator": {
+        "http": null,
+        "queue": {
+          "tool": "smart-city-mqtt",
+          "config": "experiments/scenarios/smart-city-cadence-c2.json",
+          "load_interfaces": [
+            {
+              "interface": "ngsi-ld-city-device",
+              "work_ms": 15.0
+            }
+          ]
+        }
+      },
+      "doc_ref": "docs/decisions/ADR-0040-campaign-4-shared-twin-cpu-budget.md",
+      "note": "Campaign 4 (ADR-0040 Decision 6.1). The calibration staircase of smart-city-1n-capacity-pilot, step for step, on ngsi-ld-city-device at work_ms = 15 instead of the parking spot: its knee on a fixed one-replica arm is the device's one-replica capacity, which replaces the placeholder in smart-city-1n-shared-budget. Rates are the device's own (rate_is_load_only), published as the device's own instance; every other interface, the parking spot included, keeps its nominal cadence. Calibration only: never named by a criterion."
+    },
+    {
+      "id": "smart-city-1n-shared-budget",
+      "kind": "load_shape",
+      "label": "Two loaded twins under a shared twin CPU budget, 1 neighbourhood (campaign 4)",
+      "workload": "smart-city-1n",
+      "contingent": false,
+      "duration_seconds": 3300,
+      "arrival_rate_profile": {
+        "type": "staircase",
+        "rate_is_load_only": true,
+        "steps": [
+          {
+            "rate_hz": 5.9,
+            "seconds": 300
+          },
+          {
+            "rate_hz": 29.4,
+            "seconds": 1500
+          },
+          {
+            "rate_hz": 5.9,
+            "seconds": 1500
+          }
+        ]
+      },
+      "degradation_injector": null,
+      "seed_policy": {
+        "shared_within_ab_pair": true,
+        "vary_across_blocks": true,
+        "description": "identical arrival sequence within an A/B pair; seeds varied across blocks (docs/evaluation.md, Method & rigour)"
+      },
+      "serves": {
+        "rqs": [
+          "RQ2"
+        ],
+        "hypotheses": []
+      },
+      "generator": {
+        "http": null,
+        "queue": {
+          "tool": "smart-city-mqtt",
+          "config": "experiments/scenarios/smart-city-cadence-c2.json",
+          "load_interfaces": [
+            {
+              "interface": "ngsi-ld-city-parkingspot",
+              "work_ms": 15.0,
+              "capacity_hz": 14.7
+            },
+            {
+              "interface": "ngsi-ld-city-device",
+              "work_ms": 15.0,
+              "capacity_hz": 15.4,
+              "arrival_rate_profile": {
+                "type": "staircase",
+                "rate_is_load_only": true,
+                "steps": [
+                  {
+                    "rate_hz": 6.2,
+                    "seconds": 330
+                  },
+                  {
+                    "rate_hz": 30.8,
+                    "seconds": 1500
+                  },
+                  {
+                    "rate_hz": 6.2,
+                    "seconds": 1470
+                  }
+                ]
+              },
+              "note": "Measured 07/11/2026 by smart-city-1n-device-capacity-pilot: one 250m replica saturated at 15.4/s (mean of six saturated step readings, as campaign 2's parking spot calibration). Base 0.4 x mu1 = 6.2/s, peak 2 x mu1 = 30.8/s (ADR-0040 Decision 3)."
+            }
+          ]
+        }
+      },
+      "doc_ref": "docs/decisions/ADR-0040-campaign-4-shared-twin-cpu-budget.md",
+      "cpu_budget": "3025m",
+      "note": "Campaign 4 (ADR-0040 Decisions 2 to 4). Parking spot at its campaign 3 levels (5.9/s base for 300 s, 29.4/s = 2 mu1 for 1500 s, base for 1500 s); the device at the same fractions of its own capacity, stepping 30 s after the parking spot (base 330 s, 2 x capacity 1500 s, base 1470 s). Both at work_ms = 15. cpu_budget is ADR-0040 Decision 4's rule (harness.budget): ceil(peak / (capacity x 0.70)) replicas per loaded twin, one per each of the four other twins, one spare pod, every pod at the serverless request 0.275 cores (250m + 25m queue-proxy), the larger form's, so the budget is not fitted to the hybrid's lighter pods. Every device value is a PLACEHOLDER (the parking spot's capacity) until the calibration pilot; a run matrix cannot name this scenario while 'placeholders' is non-empty."
+    }
+  ]
+}

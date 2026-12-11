@@ -1,0 +1,125 @@
+# ktwin-graph-store: the service every Twin Interface's handler calls
+# (`GET /api/v1/twin-graph/<interface>`) before processing an event, to load
+# the DTDL relationship graph. Not part of docs/implementation.md's original
+# six-repo reproduction table -- found missing only by tracing a real MQTT
+# event end to end and watching the Twin Service panic on a DNS lookup
+# failure for this exact hostname (docs/bring-up-log.md's device-simulator
+# entry). The repo is `ktwin-graph-cache`; the Service/binary/image name it
+# builds is `ktwin-graph-store` -- two different names for the same thing,
+# worth remembering.
+#
+# Adapted from the repo's own k8s/deployment.yaml and k8s/serviceaccount.yaml
+# (fetched 03/09/2026): `replicas` trimmed from 2 to 1 (this bring-up's usual
+# laptop trim), `namespace: ktwin` made explicit everywhere (the upstream
+# files rely on `kubectl apply -n ktwin`), image pointed at the locally-built
+# tag the repo's own README already documents as the "Kind development
+# environment" convention (`dev.local/open-digital-twin/ktwin-graph-store:0.1`,
+# `imagePullPolicy: IfNotPresent` -- unlike ktwin-operator's dispatchers, this
+# image reference does not go through any ENV-sensitive registry helper, so
+# no further patch was needed here).
+#
+# CACHE_HOST_REPLICAS points at the same ktwin-graph-redis-master service as
+# CACHE_HOST: this bring-up's Redis is `architecture: standalone` (trimmed
+# from KTWIN's own `replication` default -- see docs/bring-up-log.md's Redis
+# entry), so there is no separate `-replicas` Service to point at. Confirmed
+# safe by reading internal/app/infra/cache/Cache.go directly: reads go to
+# CACHE_HOST_REPLICAS, writes to CACHE_HOST, and the project's own
+# internal/app/config/local.env example already points both at the same
+# host for local development.
+#
+# CACHE_PASSWORD is Bitnami's own well-known chart-example password
+# (ktwin-bringup's Redis was installed with it unchanged -- see
+# docs/bring-up-log.md), not a real secret.
+#
+# Apply order: after ktwin-graph-redis (Helm, see docs/bring-up-log.md) and
+# the ktwin-operator's CRDs (this ServiceAccount's Role reads
+# dtd.ktwin/twininstances).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ktwin-twin-graph-store-sa
+  namespace: ktwin
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ktwin-twin-graph-store-role
+  namespace: ktwin
+rules:
+  - apiGroups: ["dtd.ktwin"]
+    resources: ["twininstances"]
+    verbs: ["get", "watch", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ktwin-twin-graph-store-role-binding
+  namespace: ktwin
+subjects:
+  - kind: ServiceAccount
+    name: ktwin-twin-graph-store-sa
+    namespace: ktwin
+roleRef:
+  kind: Role
+  name: ktwin-twin-graph-store-role
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ktwin-graph-store
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: ktwin-graph-store
+    app.kubernetes.io/component: ktwin-graph-store
+    app.kubernetes.io/part-of: ktwin
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ktwin-graph-store
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ktwin-graph-store
+        app.kubernetes.io/component: ktwin-graph-store
+        app.kubernetes.io/part-of: ktwin
+    spec:
+      serviceAccountName: ktwin-twin-graph-store-sa
+      containers:
+        - name: ktwin-graph-store
+          image: dev.local/open-digital-twin/ktwin-graph-store:0.1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: CACHE_HOST
+              value: ktwin-graph-redis-master.ktwin.svc.cluster.local:6379
+            - name: CACHE_HOST_REPLICAS
+              value: ktwin-graph-redis-master.ktwin.svc.cluster.local:6379
+            - name: CACHE_PASSWORD
+              value: eYVX7EwVmmxKPCDmwMtyKVge8oLd2t81
+            - name: LISTEN_TIME
+              value: "200"
+            - name: CACHE_TTL
+              value: "250"
+          resources:
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ktwin-graph-store
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: ktwin-graph-store
+spec:
+  selector:
+    app.kubernetes.io/name: ktwin-graph-store
+  ports:
+    - port: 80
+      targetPort: 8080
+      protocol: TCP
+  type: ClusterIP

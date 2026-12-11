@@ -1,0 +1,12 @@
+# kube-state-metrics (campaign 2, ADR-0029; approved as a new platform
+# component on 04/10/2026). Version pin and provenance: ../versions.env.
+#
+#   kubectl apply -k src/manifests/platform/kube-state-metrics
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - serviceaccount.yaml
+  - rbac.yaml
+  - deployment.yaml
+  - service.yaml
+  - servicemonitor.yaml

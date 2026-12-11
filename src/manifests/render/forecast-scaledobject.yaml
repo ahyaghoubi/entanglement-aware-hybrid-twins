@@ -1,0 +1,116 @@
+# GOLDEN MANIFEST -- conformance target, not applied to any cluster.
+#
+# Proactive pre-scaling trigger for "Ours-predictive" (docs/evaluation.md
+# Baselines #7: "Ours-predictive (EAC + forecast + burst guard on top of
+# the reactive KEDA floor)"; docs/design.md D2: "a light forecasting layer
+# ... feeding a KEDA external metric to pre-scale 5-15 min ahead"). Serves
+# RQ3 (H1, H2).
+#
+# CORRECTED 12/09/2026, while building the campaign's system overlays:
+# this is now what the operator RENDERS from `spec.scalingPolicy: forecast`,
+# and `queueName` uses the real `ktwin.<interface>.<broker-uid>` convention
+# verified live on 04/09/2026 rather than the guessed `airq-queue` this file
+# still carried after microservice-scaledobject.yaml had already been
+# corrected -- a drift between two files that specify the same trigger.
+# The golden value below uses the operator's own envtest fixture
+# testBrokerUID = "test-broker-uid".
+#
+# `metrics-api` trigger metadata matches src/forecaster/server.py's own
+# documented contract EXACTLY (module docstring, "GET /metrics/arrival-rate
+# ... KEDA metrics-api scaler-compatible"):
+#   {"value": <float>}, selected via valueLocation: "value".
+# `targetValue` is the arrival rate (events/s) per desired replica -- KEDA
+# external-metric semantics, tuned to the dispatcher's per-replica
+# throughput (forecaster/server.py docstring).
+#
+# No `method` field: an earlier version of both this file and the
+# forecaster's own docstring set `method: "GET"`, read (wrongly) as "use an
+# HTTP GET" -- confirmed live 04/09/2026 against a real KEDA v2.20.1
+# installation that this is invalid: `method` selects where
+# authenticationRef credentials go (`header` or `query`), not the HTTP
+# verb (the scaler always GETs), and `keda-operator` rejects any other
+# value outright ("parameter \"method\" value \"GET\" must be one of
+# [header query]"), leaving the ScaledObject permanently un-Ready. This
+# endpoint needs no authentication, so the field is simply omitted.
+#
+# The forecast trigger is additive alongside the reactive QueueLength
+# trigger on the SAME ScaledObject: KEDA scales on the max of all triggers'
+# results (KEDA docs: "HPA will scale based on the largest result
+# considering each of triggers independently"), which is exactly the
+# "forecast sits on top of the reactive trigger (the safety net)" design
+# (docs/design.md, citing TokenScale) -- the forecast can only ever
+# pre-scale OUT sooner, never override the reactive floor downward. Both
+# triggers carry an explicit `name` so KEDA's own per-trigger metric names
+# and events distinguish them; a multi-trigger ScaledObject whose triggers
+# are unnamed is diagnosable only by index.
+#
+# The TriggerAuthentication is the same AMQP one
+# microservice-scaledobject.yaml renders (this policy keeps that exact
+# reactive floor), so it is not repeated here.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: airq-scaledobject
+  namespace: ktwin
+  labels:
+    ktwin/twin-interface: airq
+  annotations:
+    thesis/rq: "RQ3"
+    thesis/hypotheses: "H1,H2"
+    # Only meaningful once the forecaster's burst guard is enabled
+    # (forecaster/burst_guard.py) -- see src/manifests/eac/configmap.yaml
+    # for the corresponding EAC-side wiring.
+    thesis/variant: "predictive"
+spec:
+  scaleTargetRef:
+    name: airq
+    kind: Deployment
+  pollingInterval: 15
+  cooldownPeriod: 60
+  minReplicaCount: 1
+  maxReplicaCount: 10
+  # Operator patch 0009 (campaign-4-findings item 17): the HPA behaviour KEDA
+  # hands to the HPA it creates, on every policy, mirroring the serverless
+  # form. Scale-down: a 300 s stabilisation window (scale-down-delay 5m,
+  # ADR-0030), then at most half the pods per 60 s (KPA max-scale-down-rate
+  # 2.0). Scale-up: no window and a 1000x ceiling per 15 s (KPA
+  # max-scale-up-rate 1000), unrestricted in practice. Operator-owned: it is
+  # re-rendered on every reconcile, while the replica bounds above stay the
+  # EAC's once the object exists (patch 0004).
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          selectPolicy: Max
+          policies:
+            - type: Percent
+              value: 100000
+              periodSeconds: 15
+        scaleDown:
+          stabilizationWindowSeconds: 300
+          selectPolicy: Max
+          policies:
+            - type: Percent
+              value: 50
+              periodSeconds: 60
+  triggers:
+    - type: rabbitmq
+      name: reactive-floor
+      metadata:
+        protocol: http
+        mode: QueueLength
+        value: "20"
+        queueName: ktwin.airq.test-broker-uid
+        vhostName: "/"
+      authenticationRef:
+        name: airq-rabbitmq-trigger-auth-http
+    - type: metrics-api
+      name: forecast-prescale
+      metadata:
+        # Events/s per replica the dispatcher tier can sustain
+        # (docs/implementation.md's "~350 req/s bottleneck tier"
+        # informs the order of magnitude; tuned per deployment).
+        targetValue: "50"
+        url: "http://forecaster.ktwin.svc.cluster.local:8082/metrics/arrival-rate"
+        valueLocation: "value"

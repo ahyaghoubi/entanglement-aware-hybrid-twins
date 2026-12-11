@@ -1,0 +1,134 @@
+# GOLDEN MANIFEST -- conformance target, not applied to any cluster.
+#
+# ============================================================================
+# BASELINE, NOT THE SYSTEM UNDER TEST.
+# This is the "reactive-strongest" comparator from docs/evaluation.md
+# ("Baselines" #5: "KEDA RabbitMQ ExpectedQueueConsumptionTime (queue-
+# drain-time, KEDA >= 2.20) on the dispatcher tier -- the predictive layer
+# must beat KEDA's strongest built-in policy, not a bare queue-length
+# strawman"). It exists so Ours-predictive has something honest to beat; it
+# is never wired into the EAC's own decisions (eac/plan.py never emits an
+# action that manages this object -- the EAC only ever patches
+# minReplicaCount/maxReplicaCount on a ScaledObject it already owns, per
+# eac/execute.py::KubernetesExecutor._set_replicas).
+# ============================================================================
+#
+# CORRECTED 12/09/2026, in two places, while building the campaign's system
+# overlays (src/manifests/overlays/):
+#
+#   1. **This is now operator-rendered, from `spec.scalingPolicy: drain-time`,
+#      not applied directly by the harness.** The previous header said the
+#      harness applied it "directly ... never rendered by the operator",
+#      which could not have worked on any real cluster: the operator
+#      unconditionally renders its own ScaledObject for every
+#      microservice-mode Twin Interface and recreates one that is deleted,
+#      so a hand-applied second ScaledObject on the same Deployment would
+#      mean two KEDA-owned HPAs on one target -- exactly what ADR-0004
+#      forbids. The `scalingPolicy` CRD field exists so this arm can be
+#      selected rather than smuggled in alongside.
+#   2. `metadata.name` is `airq-scaledobject`, not the old
+#      `airq-drain-time-scaledobject`, and `queueName` is the real
+#      `ktwin.<interface>.<broker-uid>` convention verified live on
+#      04/09/2026, not the guessed `airq-queue` this file still carried.
+#      All three ScaledObject variants share one object name precisely
+#      because they are alternate renderings of one logical object and must
+#      never coexist. The golden value below uses the operator's own
+#      envtest fixture testBrokerUID = "test-broker-uid".
+#
+# KEDA docs (v2.20, https://keda.sh/docs/2.20/scalers/rabbitmq-queue/,
+# fetched 02/09/2026): "Since ExpectedQueueConsumptionTime trigger mode is
+# based on the expected time (in seconds) for the selected queue to be
+# emptied of all messages ..., it must be served with pollingInterval set to
+# 1 second" and requires the HTTP management protocol (this mode "utilizes
+# QueueLength, MessageRate and DeliverGetRate metrics", all HTTP-API-only
+# per the scaler's parameter table) plus `metricType: Value` (absolute, not
+# averaged across replicas).
+#
+# The TriggerAuthentication below is a DIFFERENT object from
+# microservice-scaledobject.yaml's, deliberately: this mode speaks HTTP to
+# the management API on port 15672 and so needs an
+# `http://user:pass@host:15672/vhost` URI, where every other policy needs
+# the `amqp://...` one. No Secret the RabbitMQ Cluster Operator creates
+# carries an HTTP-form URI (`rabbitmq-default-user` has host/username/
+# password/port as separate keys and `connection_string` in AMQP form --
+# checked directly against the live cluster on 12/09/2026), so
+# `ktwin-rabbitmq-management-conn-http` must be provisioned out of band,
+# as src/manifests/README.md's "Secrets this layer expects" table already
+# records. Deploying this arm without it leaves the ScaledObject not Ready
+# with a missing-secret reason -- a loud failure, by design.
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: airq-rabbitmq-trigger-auth-http
+  namespace: ktwin
+spec:
+  secretTargetRef:
+    - parameter: host
+      name: ktwin-rabbitmq-management-conn-http
+      key: host
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: airq-scaledobject
+  namespace: ktwin
+  labels:
+    ktwin/twin-interface: airq
+    thesis/role: baseline-reactive-strongest
+  annotations:
+    thesis/rq: "RQ3 (baseline comparator only)"
+    thesis/hypotheses: "H1,H2 (comparator, not Ours)"
+    thesis/baseline: "true"
+spec:
+  scaleTargetRef:
+    name: airq
+    kind: Deployment
+  # KEDA docs, verbatim requirement for this mode: "it must be served with
+  # pollingInterval set to 1 second".
+  pollingInterval: 1
+  cooldownPeriod: 60
+  minReplicaCount: 1
+  maxReplicaCount: 10
+  # Operator patch 0009 (campaign-4-findings item 17): the HPA behaviour KEDA
+  # hands to the HPA it creates, on every policy, mirroring the serverless
+  # form. Scale-down: a 300 s stabilisation window (scale-down-delay 5m,
+  # ADR-0030), then at most half the pods per 60 s (KPA max-scale-down-rate
+  # 2.0). Scale-up: no window and a 1000x ceiling per 15 s (KPA
+  # max-scale-up-rate 1000), unrestricted in practice. Operator-owned: it is
+  # re-rendered on every reconcile, while the replica bounds above stay the
+  # EAC's once the object exists (patch 0004).
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          selectPolicy: Max
+          policies:
+            - type: Percent
+              value: 100000
+              periodSeconds: 15
+        scaleDown:
+          stabilizationWindowSeconds: 300
+          selectPolicy: Max
+          policies:
+            - type: Percent
+              value: 50
+              periodSeconds: 60
+  triggers:
+    - type: rabbitmq
+      name: eqct
+      metricType: Value
+      metadata:
+        # This mode is HTTP-API-only (KEDA docs: "trigger modes MessageRate,
+        # DeliverGetRate, PublishedToDeliveredRatio and
+        # ExpectedQueueConsumptionTime require http protocol").
+        protocol: http
+        mode: ExpectedQueueConsumptionTime
+        # Target expected drain time in seconds: the interface's own
+        # odteTargets.desiredTimelinessSeconds (ADR-0032). This fixture sets
+        # none, so it shows the fallback, 60.
+        value: "60"
+        queueName: ktwin.airq.test-broker-uid
+        vhostName: "/"
+      authenticationRef:
+        name: airq-rabbitmq-trigger-auth-http

@@ -1,0 +1,47 @@
+# Fronts the ODTE Collector's HTTP sink (odte_collector/server.py routes:
+# POST / and POST /events for CloudEvents, GET /metrics for Prometheus,
+# GET /odte for the JSON debug snapshot, POST /heartbeat, GET /healthz).
+# This is the `subscriber.ref` target for the Knative Trigger in
+# trigger.yaml.
+#
+# Port 80 ADDED 04/09/2026, alongside the original 8080, not instead of it:
+# confirmed live that Knative Eventing's resolver, for a plain `v1/Service`
+# subscriber ref (as opposed to a Knative-native Addressable), always
+# resolves to a bare hostname with NO port -- both Triggers' own
+# `status.subscriberUri` read `http://odte-collector.ktwin.svc.cluster.local/events`
+# (implicit port 80) regardless of this Service's only port being named
+# "http" -- it does not special-case that name or introspect the Service's
+# declared ports at all. Since nothing listened on port 80, every dispatch
+# attempt timed out (`dial tcp <clusterIP>:80: i/o timeout`). The
+# dispatcher's own logs showed failures recurring roughly every 12
+# minutes per message (consistent with the Broker's `spec.delivery.retry:
+# 10`, exponential backoff, each attempt itself paying a slow dial
+# timeout before the next backoff step -- the exact split not pinned down
+# precisely, stated as consistent-with rather than proven arithmetic).
+# With the Trigger dispatcher processing one message at a time (`workers:
+# 1`), that reproduces the "stalls after ~100 messages" symptom the
+# bring-up log's earlier entries chased: not a stall at all, every
+# message really was retried into the ground, just very slowly. This means no
+# event has ever reached the collector via the real eventing path this
+# entire bring-up -- only direct HTTP calls (the bring-up's RQ1 live
+# checks, curl) ever have. 8080 is kept for those direct callers and any
+# manifest that still names it explicitly (ServiceMonitor, the bring-up's
+# own tooling); both map to the same container port, so nothing observed
+# working via 8080 changes.
+apiVersion: v1
+kind: Service
+metadata:
+  name: odte-collector
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: odte-collector
+spec:
+  selector:
+    app.kubernetes.io/name: odte-collector
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+    - name: http-knative
+      port: 80
+      targetPort: 8080

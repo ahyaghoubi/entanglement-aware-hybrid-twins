@@ -1,0 +1,112 @@
+{
+  "version": 3,
+  "note": "Campaign 2 (ADR-0029, ADR-0031). Fixed n per scenario from campaign 1's within-cell variance (docs/campaign-2-plan.md section E), no adaptive rounds, complete ABBA blocks, scenarios rotated block by block. Scenario rates were fixed by the capacity pilot of 05/10/2026 and plan v3 was registered 24/10/2026.",
+  "repetition_policy": {
+    "minimum_per_cell": 10,
+    "minimum_per_scenario": {
+      "smart-city-1n-capacity-burst": 20,
+      "smart-city-1n-work-degradation": 26,
+      "smart-city-1n-low-duty": 10,
+      "smart-city-1n-dropout-control": 10
+    },
+    "adaptive": false,
+    "doc_ref": "docs/decisions/ADR-0031-campaign-2-statistical-plan.md"
+  },
+  "interleaving": {
+    "pattern": "ABBA",
+    "scenario_rotation": true,
+    "description": "As campaign 1 (forward then reversed within each block, one arrival seed per block), with block k of every scenario run before block k+1 of any."
+  },
+  "cells": [
+    {
+      "id": "smart-city-1n-capacity-burst__ktwin-vanilla",
+      "system": "ktwin-vanilla",
+      "scenario": "smart-city-1n-capacity-burst"
+    },
+    {
+      "id": "smart-city-1n-capacity-burst__all-microservice",
+      "system": "all-microservice",
+      "scenario": "smart-city-1n-capacity-burst"
+    },
+    {
+      "id": "smart-city-1n-capacity-burst__over-provisioned",
+      "system": "over-provisioned",
+      "scenario": "smart-city-1n-capacity-burst"
+    },
+    {
+      "id": "smart-city-1n-capacity-burst__under-provisioned",
+      "system": "under-provisioned",
+      "scenario": "smart-city-1n-capacity-burst"
+    },
+    {
+      "id": "smart-city-1n-capacity-burst__keda-reactive-strongest",
+      "system": "keda-reactive-strongest",
+      "scenario": "smart-city-1n-capacity-burst"
+    },
+    {
+      "id": "smart-city-1n-capacity-burst__ours-rule",
+      "system": "ours-rule",
+      "scenario": "smart-city-1n-capacity-burst"
+    },
+    {
+      "id": "smart-city-1n-capacity-burst__ours-predictive",
+      "system": "ours-predictive",
+      "scenario": "smart-city-1n-capacity-burst"
+    },
+    {
+      "id": "smart-city-1n-work-degradation__ktwin-vanilla",
+      "system": "ktwin-vanilla",
+      "scenario": "smart-city-1n-work-degradation"
+    },
+    {
+      "id": "smart-city-1n-work-degradation__keda-reactive-strongest",
+      "system": "keda-reactive-strongest",
+      "scenario": "smart-city-1n-work-degradation"
+    },
+    {
+      "id": "smart-city-1n-work-degradation__ours-rule",
+      "system": "ours-rule",
+      "scenario": "smart-city-1n-work-degradation"
+    },
+    {
+      "id": "smart-city-1n-work-degradation__ours-predictive",
+      "system": "ours-predictive",
+      "scenario": "smart-city-1n-work-degradation"
+    },
+    {
+      "id": "smart-city-1n-low-duty__ktwin-vanilla",
+      "system": "ktwin-vanilla",
+      "scenario": "smart-city-1n-low-duty"
+    },
+    {
+      "id": "smart-city-1n-low-duty__all-microservice",
+      "system": "all-microservice",
+      "scenario": "smart-city-1n-low-duty"
+    },
+    {
+      "id": "smart-city-1n-low-duty__ours-rule",
+      "system": "ours-rule",
+      "scenario": "smart-city-1n-low-duty"
+    },
+    {
+      "id": "smart-city-1n-dropout-control__ktwin-vanilla",
+      "system": "ktwin-vanilla",
+      "scenario": "smart-city-1n-dropout-control"
+    },
+    {
+      "id": "smart-city-1n-dropout-control__keda-reactive-strongest",
+      "system": "keda-reactive-strongest",
+      "scenario": "smart-city-1n-dropout-control"
+    },
+    {
+      "id": "smart-city-1n-dropout-control__ours-rule",
+      "system": "ours-rule",
+      "scenario": "smart-city-1n-dropout-control"
+    },
+    {
+      "id": "smart-city-1n-dropout-control__ours-predictive",
+      "system": "ours-predictive",
+      "scenario": "smart-city-1n-dropout-control"
+    }
+  ]
+}

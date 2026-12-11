@@ -1,0 +1,31 @@
+{
+  "note": "Reusable degradation-injector definitions, referenced by id from experiments/matrix/scenarios.json's 'degradation_injector.ref' field. docs/evaluation.md#workload--use-case: 'Add controlled degradation events (network latency/loss, device drop-out) to exercise ODTE and adaptability -- new and central to H2/H4.'",
+  "injectors": [
+    {
+      "id": "device-dropout",
+      "type": "device_dropout",
+      "label": "Device drop-out",
+      "default_target_fraction": 0.2,
+      "recovery": "abrupt",
+      "description": "A configured fraction of a twin interface's device publishers stop publishing for the injection window, then resume abruptly. Visible in the PT->DT direction as a drop in R (Eq. 5), not in T or A (A=1 by definition for PT->DT, ADR-0005).",
+      "doc_ref": "docs/evaluation.md#workload--use-case"
+    },
+    {
+      "id": "network-latency-loss",
+      "type": "netem",
+      "label": "Network latency/loss injection on the cloud-edge link",
+      "netem_profile_ref": "experiments/configs/netem/profiles/edge-link.json",
+      "description": "tc netem shapes the inter-tier (tier=cloud <-> tier=edge) link for the injection window: added delay and/or packet loss, calibrated against configured values with ping/iperf3 before the campaign (ADR-0010). Visible in the PT->DT direction as increased observation o_i (Eq. 2) and hence lower T; qdiscs shape egress only, so delay is applied on both directions by configuring both link endpoints.",
+      "doc_ref": "docs/decisions/ADR-0010-edge-emulation-confirmed.md"
+    },
+    {
+      "id": "work-scaling",
+      "type": "work_scaling",
+      "label": "Per-event work scaling",
+      "default_factor": 2.0,
+      "recovery": "abrupt",
+      "description": "The publisher multiplies the synthetic per-event work_ms it sends for the injection window, so each twin replica's capacity drops by the factor and the platform can respond by scaling or switching; visible in T (completion latency) and R (completion rate), unlike a device drop-out, which only lowers R at the source (campaign 2, ADR-0029).",
+      "doc_ref": "docs/campaign-2-plan.md#c-a-workload-that-stresses-the-twins-decision-realism-versus-discrimination"
+    }
+  ]
+}

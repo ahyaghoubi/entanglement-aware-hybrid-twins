@@ -1,0 +1,62 @@
+# Least-privilege RBAC for the EAC, derived line-by-line from the ONLY
+# Kubernetes API calls src/eac/execute.py actually makes. The EAC writes JSON
+# merge patches (ADR-0004: "the EAC only expresses intent"); its one read is
+# the GET that finds which Knative Revision is serving, so the warm floor can
+# be set on that Revision (ADR-0035). No LIST or WATCH; monitor.py's inputs
+# are Prometheus/RabbitMQ/forecaster HTTP APIs, never the Kubernetes API --
+# including ADR-0039's exhaustion inputs (pods at maxScale, unschedulable
+# pods, quota headroom), which come from kube-state-metrics via Prometheus.
+# Every PATCH carries ?fieldManager=eac (ADR-0039 Decision 6); that needs no
+# extra verb. The SwitchMode patch also sets spec.cutoverReplicas (ADR-0039
+# Decision 4), still a patch on twininterfaces.
+#
+#   execute.py::KubernetesExecutor.read_mode         -> GET twininterfaces (spec.executionMode, status)
+#   execute.py::KubernetesExecutor._switch_mode      -> PATCH twininterfaces (spec.executionMode)
+#   execute.py::KubernetesExecutor._set_placement    -> PATCH twininterfaces (spec.placementPolicy.tier)
+#   execute.py::KubernetesExecutor._set_replicas     -> PATCH scaledobjects (spec.minReplicaCount)
+#   execute.py::KubernetesExecutor._set_warm_floor   -> GET services.serving.knative.dev (status.latestReadyRevisionName)
+#                                                    -> PATCH revisions.serving.knative.dev (metadata.annotations min-scale)
+#
+# The apiGroup for twininterfaces is `dtd.ktwin`: the verified upstream group
+# (see src/manifests/README.md's "CRD group verification"), which is both
+# src/eac/execute.py's default and what ../eac/configmap.yaml states
+# explicitly. One rule for one group -- no second rule for a speculative group,
+# which would grant permissions no code path uses.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: eac
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: eac
+rules:
+  - apiGroups: ["dtd.ktwin"]
+    resources: ["twininterfaces"]
+    # get: loop.py reads back spec/status mode each pass (07/11/2026), so a
+    # switch the operator abandoned on its cutover timeout is seen.
+    verbs: ["get", "patch"]
+  - apiGroups: ["keda.sh"]
+    resources: ["scaledobjects"]
+    verbs: ["patch"]
+  - apiGroups: ["serving.knative.dev"]
+    resources: ["services"]
+    verbs: ["get"]
+  - apiGroups: ["serving.knative.dev"]
+    resources: ["revisions"]
+    verbs: ["patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: eac
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: eac
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: eac
+subjects:
+  - kind: ServiceAccount
+    name: eac
+    namespace: ktwin

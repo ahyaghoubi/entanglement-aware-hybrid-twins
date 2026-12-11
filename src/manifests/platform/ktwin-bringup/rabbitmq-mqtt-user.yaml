@@ -1,0 +1,68 @@
+# A real RabbitMQ user for anonymous MQTT connections (the device
+# simulator's own path), created via the Messaging Topology Operator rather
+# than the RabbitmqCluster's own default_user/default_pass config keys.
+#
+# Why this exists at all: mqtt.allow_anonymous alone resolves anonymous
+# connections against a *real* user (anonymous_login_user/
+# anonymous_login_pass, see rabbitmq-cluster.yaml), and the built-in
+# `guest` account is loopback-only regardless. A first attempt set
+# default_user/default_pass in the RabbitmqCluster's own additionalConfig
+# to create a non-guest identity directly -- syntactically accepted, but
+# the Cluster Operator always provisions its own random default user
+# (`rabbitmq-default-user` Secret) on top, so the hand-set identity was
+# never actually created. This -- a real User + Permission -- is the fix
+# that was actually verified working (anonymous MQTT pub/sub round-trip,
+# docs/bring-up-log.md).
+#
+# `ktwin`/`ktwin`: a deliberately trivial testbed credential, not a real
+# secret -- consistent with ADR-0014's already-accepted trust boundary for
+# a single-machine testbed with no authentication on comparable components
+# (the ODTE Collector sink, the forecaster's observation endpoint). Provision
+# a real credential out of band on any shared machine, the same as
+# src/manifests/README.md already requires for the RabbitMQ management
+# credentials the EAC uses.
+#
+# Apply order: after rabbitmq-cluster.yaml (the RabbitmqCluster this User
+# references must already exist), before rabbitmq-broker.yaml.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ktwin-mqtt-user-credentials
+  namespace: ktwin
+  labels:
+    # Required by the Messaging Topology Operator's own admission webhook --
+    # found by a rejected apply, not documented anywhere obvious:
+    # "secret ... must have label rabbitmq.com/topology-operator=true to be
+    # used by the Topology Operator".
+    rabbitmq.com/topology-operator: "true"
+type: Opaque
+stringData:
+  username: ktwin
+  password: ktwin
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: User
+metadata:
+  name: ktwin-mqtt-user
+  namespace: ktwin
+spec:
+  rabbitmqClusterReference:
+    name: rabbitmq
+  importCredentialsSecret:
+    name: ktwin-mqtt-user-credentials
+---
+apiVersion: rabbitmq.com/v1beta1
+kind: Permission
+metadata:
+  name: ktwin-mqtt-user-permission
+  namespace: ktwin
+spec:
+  vhost: "/"
+  userReference:
+    name: ktwin-mqtt-user
+  rabbitmqClusterReference:
+    name: rabbitmq
+  permissions:
+    write: ".*"
+    configure: ".*"
+    read: ".*"

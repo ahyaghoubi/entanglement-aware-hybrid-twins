@@ -1,0 +1,181 @@
+diff --git a/golang/cmd/air-quality-observed-service/main.go b/golang/cmd/air-quality-observed-service/main.go
+index 53c78e3..63b298f 100644
+--- a/golang/cmd/air-quality-observed-service/main.go
++++ b/golang/cmd/air-quality-observed-service/main.go
+@@ -9,5 +9,5 @@ import (
+ 
+ func main() {
+ 	config.LoadEnv()
+-	server.StartServer(service.HandleEvent)
++	server.StartServerWarm(service.Warm, service.HandleEvent)
+ }
+diff --git a/golang/cmd/air-quality-observed-service/service/service.go b/golang/cmd/air-quality-observed-service/service/service.go
+index 9350a54..02befc3 100644
+--- a/golang/cmd/air-quality-observed-service/service/service.go
++++ b/golang/cmd/air-quality-observed-service/service/service.go
+@@ -38,6 +38,11 @@ func loadTwinGraph() error {
+ 	return nil
+ }
+ 
++// Warm loads the twin graph before the server accepts events (ADR-0034).
++func Warm() error {
++	return loadTwinGraph()
++}
++
+ func HandleEvent(event *ktwin.TwinEvent) error {
+ 	err := loadTwinGraph()
+ 	if err != nil {
+diff --git a/golang/cmd/neighborhood-service/main.go b/golang/cmd/neighborhood-service/main.go
+index 0f88b0a..5dce142 100644
+--- a/golang/cmd/neighborhood-service/main.go
++++ b/golang/cmd/neighborhood-service/main.go
+@@ -8,5 +8,5 @@ import (
+ 
+ func main() {
+ 	config.LoadEnv()
+-	server.StartServer(service.HandleEvent)
++	server.StartServerWarm(service.Warm, service.HandleEvent)
+ }
+diff --git a/golang/cmd/neighborhood-service/service/service.go b/golang/cmd/neighborhood-service/service/service.go
+index cd515e1..a933b75 100644
+--- a/golang/cmd/neighborhood-service/service/service.go
++++ b/golang/cmd/neighborhood-service/service/service.go
+@@ -28,6 +28,11 @@ func loadTwinGraph() error {
+ 	return nil
+ }
+ 
++// Warm loads the twin graph before the server accepts events (ADR-0034).
++func Warm() error {
++	return loadTwinGraph()
++}
++
+ func HandleEvent(event *ktwin.TwinEvent) error {
+ 	err := loadTwinGraph()
+ 	if err != nil {
+diff --git a/golang/cmd/parking-service/main.go b/golang/cmd/parking-service/main.go
+index 6ebcf1d..cf99ca0 100644
+--- a/golang/cmd/parking-service/main.go
++++ b/golang/cmd/parking-service/main.go
+@@ -8,5 +8,5 @@ import (
+ 
+ func main() {
+ 	config.LoadEnv()
+-	server.StartServer(service.HandleEvent)
++	server.StartServerWarm(service.Warm, service.HandleEvent)
+ }
+diff --git a/golang/cmd/parking-service/service/service.go b/golang/cmd/parking-service/service/service.go
+index 193cb23..ebf5348 100644
+--- a/golang/cmd/parking-service/service/service.go
++++ b/golang/cmd/parking-service/service/service.go
+@@ -25,6 +25,11 @@ func loadTwinGraph() error {
+ 	return nil
+ }
+ 
++// Warm loads the twin graph before the server accepts events (ADR-0034).
++func Warm() error {
++	return loadTwinGraph()
++}
++
+ func HandleEvent(event *ktwin.TwinEvent) error {
+ 	err := loadTwinGraph()
+ 	if err != nil {
+diff --git a/golang/cmd/parking-spot-service/main.go b/golang/cmd/parking-spot-service/main.go
+index 133e44a..25a4b8a 100644
+--- a/golang/cmd/parking-spot-service/main.go
++++ b/golang/cmd/parking-spot-service/main.go
+@@ -8,5 +8,5 @@ import (
+ 
+ func main() {
+ 	config.LoadEnv()
+-	server.StartServer(service.HandleEvent)
++	server.StartServerWarm(service.Warm, service.HandleEvent)
+ }
+diff --git a/golang/cmd/parking-spot-service/service/service.go b/golang/cmd/parking-spot-service/service/service.go
+index 48c82d9..3128d8c 100644
+--- a/golang/cmd/parking-spot-service/service/service.go
++++ b/golang/cmd/parking-spot-service/service/service.go
+@@ -28,6 +28,11 @@ func loadTwinGraph() error {
+ 	return nil
+ }
+ 
++// Warm loads the twin graph before the server accepts events (ADR-0034).
++func Warm() error {
++	return loadTwinGraph()
++}
++
+ func HandleEvent(event *ktwin.TwinEvent) error {
+ 	err := loadTwinGraph()
+ 	if err != nil {
+diff --git a/golang/cmd/parking-spot-service/service/service_test.go b/golang/cmd/parking-spot-service/service/service_test.go
+index 325bb31..a23a651 100644
+--- a/golang/cmd/parking-spot-service/service/service_test.go
++++ b/golang/cmd/parking-spot-service/service/service_test.go
+@@ -180,3 +180,11 @@ func (s *ParkingSpotServiceSuite) Test_ParkingSpotEvent() {
+ 		})
+ 	}
+ }
++
++// ADR-0034: the graph is loaded at startup, before the first event, so the
++// readiness probe means the twin can work.
++func (s *ParkingSpotServiceSuite) Test_WarmLoadsTheGraphBeforeAnyEvent() {
++	twinGraph = nil
++	s.Require().NoError(Warm())
++	s.Require().NotNil(twinGraph)
++}
+diff --git a/golang/cmd/pole-service/main.go b/golang/cmd/pole-service/main.go
+index 594348c..5fb29ca 100644
+--- a/golang/cmd/pole-service/main.go
++++ b/golang/cmd/pole-service/main.go
+@@ -9,5 +9,5 @@ import (
+ 
+ func main() {
+ 	config.LoadEnv()
+-	server.StartServer(service.HandleEvent)
++	server.StartServerWarm(service.Warm, service.HandleEvent)
+ }
+diff --git a/golang/cmd/pole-service/service/service.go b/golang/cmd/pole-service/service/service.go
+index 162f699..ed1a41d 100644
+--- a/golang/cmd/pole-service/service/service.go
++++ b/golang/cmd/pole-service/service/service.go
+@@ -35,6 +35,11 @@ func loadTwinGraph() error {
+ 	return nil
+ }
+ 
++// Warm loads the twin graph before the server accepts events (ADR-0034).
++func Warm() error {
++	return loadTwinGraph()
++}
++
+ func HandleEvent(event *ktwin.TwinEvent) error {
+ 	err := loadTwinGraph()
+ 	if err != nil {
+diff --git a/golang/pkg/server/server.go b/golang/pkg/server/server.go
+index 9dee4e0..9ddf38b 100644
+--- a/golang/pkg/server/server.go
++++ b/golang/pkg/server/server.go
+@@ -105,6 +105,25 @@ func emitCompletion(ev *ktwin.TwinEvent, produced, started, completed time.Time)
+ 	return nil
+ }
+ 
++// StartServerWarm loads what the service needs before it accepts events
++// (ADR-0034). The services loaded their twin graph lazily, on the first
++// event, so a cold start served that event late and the readiness probe
++// passed before the twin could work. Loading first makes the platform's
++// readiness mean "ready to work" and puts the real load inside the cold
++// start, where it belongs. No delay is added: the cost is whatever the
++// real load costs. On failure the service starts anyway and the lazy path
++// loads on the first event, as before.
++func StartServerWarm(warm func() error, handleFuncTwin HandlerEventFunc) {
++	log := logger.NewLogger()
++	started := time.Now()
++	if err := warm(); err != nil {
++		log.Error("Startup load failed; loading on the first event instead", err)
++	} else {
++		log.Info(fmt.Sprintf("Startup load done in %d ms", time.Since(started).Milliseconds()))
++	}
++	StartServer(handleFuncTwin)
++}
++
+ func StartServer(handleFuncTwin HandlerEventFunc) {
+ 	handleFunc := func(w http.ResponseWriter, r *http.Request) {
+ 		logger := logger.NewLogger()

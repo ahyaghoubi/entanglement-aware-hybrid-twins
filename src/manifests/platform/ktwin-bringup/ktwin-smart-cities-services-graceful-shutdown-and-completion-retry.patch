@@ -1,0 +1,247 @@
+diff --git a/golang/pkg/server/retry_test.go b/golang/pkg/server/retry_test.go
+new file mode 100644
+index 0000000..cc92514
+--- /dev/null
++++ b/golang/pkg/server/retry_test.go
+@@ -0,0 +1,77 @@
++package server
++
++import (
++	"net/http"
++	"net/http/httptest"
++	"sync"
++	"testing"
++	"time"
++)
++
++func retryServer(t *testing.T, statuses ...int) (*httptest.Server, *[]string) {
++	t.Helper()
++	var mu sync.Mutex
++	var ids []string
++	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		mu.Lock()
++		defer mu.Unlock()
++		ids = append(ids, r.Header.Get("ce-id"))
++		w.WriteHeader(statuses[smaller(len(ids), len(statuses))-1])
++	}))
++	t.Cleanup(srv.Close)
++	return srv, &ids
++}
++
++func smaller(a, b int) int {
++	if a < b {
++		return a
++	}
++	return b
++}
++
++func completionFor(t *testing.T, url string) *http.Request {
++	t.Helper()
++	now := time.Now()
++	req, err := CompletionRequest(url, twinEvent(t, `{}`, now), now, now, now)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return req
++}
++
++func TestSendWithRetryRetriesTransientFailuresWithTheSameEventID(t *testing.T) {
++	srv, ids := retryServer(t, http.StatusServiceUnavailable, http.StatusTooManyRequests, http.StatusAccepted)
++	attempts, err := SendWithRetry(srv.Client(), completionFor(t, srv.URL), 3, time.Millisecond)
++	if err != nil || attempts != 3 {
++		t.Fatalf("attempts=%d err=%v", attempts, err)
++	}
++	if len(*ids) != 3 || (*ids)[0] == "" || (*ids)[0] != (*ids)[1] || (*ids)[1] != (*ids)[2] {
++		t.Fatalf("every attempt must carry the same ce-id: %v", *ids)
++	}
++}
++
++func TestSendWithRetryGivesUpAfterTheLastAttempt(t *testing.T) {
++	srv, ids := retryServer(t, http.StatusBadGateway)
++	attempts, err := SendWithRetry(srv.Client(), completionFor(t, srv.URL), 3, time.Millisecond)
++	if err == nil || attempts != 3 || len(*ids) != 3 {
++		t.Fatalf("attempts=%d sent=%d err=%v", attempts, len(*ids), err)
++	}
++}
++
++func TestSendWithRetryDoesNotRetryAPermanentRejection(t *testing.T) {
++	srv, ids := retryServer(t, http.StatusBadRequest, http.StatusAccepted)
++	attempts, err := SendWithRetry(srv.Client(), completionFor(t, srv.URL), 3, time.Millisecond)
++	if err == nil || attempts != 1 || len(*ids) != 1 {
++		t.Fatalf("attempts=%d sent=%d err=%v", attempts, len(*ids), err)
++	}
++}
++
++func TestSendWithRetryRetriesAConnectionError(t *testing.T) {
++	srv, _ := retryServer(t, http.StatusAccepted)
++	url := srv.URL
++	srv.Close()
++	attempts, err := SendWithRetry(&http.Client{Timeout: time.Second}, completionFor(t, url), 2, time.Millisecond)
++	if err == nil || attempts != 2 {
++		t.Fatalf("attempts=%d err=%v", attempts, err)
++	}
++}
+diff --git a/golang/pkg/server/server.go b/golang/pkg/server/server.go
+index 9ddf38b..e8facce 100644
+--- a/golang/pkg/server/server.go
++++ b/golang/pkg/server/server.go
+@@ -2,11 +2,18 @@ package server
+ 
+ import (
+ 	"bytes"
++	"context"
+ 	"encoding/json"
++	"errors"
+ 	"fmt"
++	"io"
+ 	"net/http"
+ 	"os"
++	"os/signal"
+ 	"strconv"
++	"sync"
++	"sync/atomic"
++	"syscall"
+ 	"time"
+ 
+ 	"github.com/Open-Digital-Twin/ktwin-smart-cities-services/pkg/ktwin"
+@@ -31,6 +38,29 @@ const CompletionEventType = "ktwin.completion.%s"
+ 
+ var completionClient = &http.Client{Timeout: 5 * time.Second}
+ 
++// Completion delivery and shutdown (thesis, campaign-4-findings items 16 and
++// 50). A completion used to be sent once from a fire-and-forget goroutine, so
++// a broker hiccup, or a pod killed at scale-down, lost it silently, and the
++// collector read the event as never completed. It is now retried, the
++// losses are counted in the log, and a terminating pod waits for completions
++// still being sent. Retries reuse the request, so every attempt carries the
++// same ce-id: a duplicate (an attempt accepted but its response lost) is
++// identifiable downstream. The same code runs in both execution forms.
++const (
++	completionAttempts = 3
++	completionBackoff  = 100 * time.Millisecond // doubled per retry: 100 ms, then 200 ms
++
++	// shutdownTimeout fits inside the pod's 30 s termination grace period
++	// after the microservice form's 5 s preStop sleep (operator patch 0009),
++	// and inside Knative's revision timeout of 30 s.
++	shutdownTimeout = 25 * time.Second
++)
++
++var (
++	completionsLost     atomic.Uint64
++	completionsInFlight sync.WaitGroup
++)
++
+ // WorkMillis is the synthetic per-event work: the event's "work_ms" field if
+ // it carries one, else the WORK_MS environment variable, else none. The
+ // native services cost about a millisecond of CPU per event, so on one
+@@ -94,15 +124,44 @@ func emitCompletion(ev *ktwin.TwinEvent, produced, started, completed time.Time)
+ 	if err != nil {
+ 		return err
+ 	}
+-	resp, err := completionClient.Do(req)
+-	if err != nil {
+-		return err
+-	}
+-	defer resp.Body.Close()
+-	if resp.StatusCode != http.StatusAccepted && resp.StatusCode != http.StatusOK {
+-		return fmt.Errorf("completion event rejected: status %d", resp.StatusCode)
++	_, err = SendWithRetry(completionClient, req, completionAttempts, completionBackoff)
++	return err
++}
++
++// SendWithRetry sends req up to attempts times, sleeping backoff before the
++// second attempt and doubling it after each. A network error, a 5xx or a 429
++// is retried; any other rejection is final. It returns the attempts used.
++func SendWithRetry(client *http.Client, req *http.Request, attempts int, backoff time.Duration) (int, error) {
++	var lastErr error
++	for attempt := 1; attempt <= attempts; attempt++ {
++		if attempt > 1 {
++			time.Sleep(backoff)
++			backoff *= 2
++		}
++		try := req.Clone(req.Context())
++		if req.GetBody != nil {
++			body, err := req.GetBody()
++			if err != nil {
++				return attempt, err
++			}
++			try.Body = body
++		}
++		resp, err := client.Do(try)
++		if err != nil {
++			lastErr = err
++			continue
++		}
++		io.Copy(io.Discard, resp.Body)
++		resp.Body.Close()
++		if resp.StatusCode == http.StatusAccepted || resp.StatusCode == http.StatusOK {
++			return attempt, nil
++		}
++		lastErr = fmt.Errorf("completion event rejected: status %d", resp.StatusCode)
++		if resp.StatusCode < 500 && resp.StatusCode != http.StatusTooManyRequests {
++			return attempt, lastErr
++		}
+ 	}
+-	return nil
++	return attempts, lastErr
+ }
+ 
+ // StartServerWarm loads what the service needs before it accepts events
+@@ -164,9 +223,14 @@ func StartServer(handleFuncTwin HandlerEventFunc) {
+ 		// event routed here for aggregation is skipped with a nil error.
+ 		if twinEvent.EventType == ktwin.RealEvent && twinEvent.Handled {
+ 			completed := time.Now()
++			// Added while the request is still active, so a graceful
++			// shutdown (which waits for active requests) cannot miss it.
++			completionsInFlight.Add(1)
+ 			go func() {
++				defer completionsInFlight.Done()
+ 				if err := emitCompletion(twinEvent, produced, started, completed); err != nil {
+-					logger.Error("Error publishing completion event", err)
++					lost := completionsLost.Add(1)
++					logger.Error(fmt.Sprintf("Completion event lost after up to %d attempts (%d lost since start)", completionAttempts, lost), err)
+ 				}
+ 			}()
+ 		}
+@@ -185,5 +249,40 @@ func StartServer(handleFuncTwin HandlerEventFunc) {
+ 
+ 	logger := logger.NewLogger()
+ 	logger.Info("Starting up server...")
+-	logger.Fatal("Server error", srv.ListenAndServe())
++
++	// Graceful shutdown (campaign-4-findings item 16): this used to be
++	// logger.Fatal(srv.ListenAndServe()), so SIGTERM at scale-down killed
++	// requests in flight, the dispatcher redelivered them, and their
++	// completions were lost. Knative's queue-proxy drains before the
++	// container gets SIGTERM; the microservice form had nothing.
++	stop := make(chan os.Signal, 1)
++	signal.Notify(stop, syscall.SIGTERM, os.Interrupt)
++	served := make(chan error, 1)
++	go func() { served <- srv.ListenAndServe() }()
++
++	select {
++	case err := <-served:
++		logger.Fatal("Server error", err)
++	case sig := <-stop:
++		logger.Info(fmt.Sprintf("Received %s; draining for up to %s", sig, shutdownTimeout))
++		ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
++		defer cancel()
++		if err := srv.Shutdown(ctx); err != nil {
++			logger.Error("Requests still in flight at the shutdown deadline", err)
++		}
++		if err := <-served; err != nil && !errors.Is(err, http.ErrServerClosed) {
++			logger.Error("Server error during shutdown", err)
++		}
++		pending := make(chan struct{})
++		go func() {
++			completionsInFlight.Wait()
++			close(pending)
++		}()
++		select {
++		case <-pending:
++		case <-ctx.Done():
++			logger.Error("Completion events still being sent at the shutdown deadline", ctx.Err())
++		}
++		logger.Info(fmt.Sprintf("Server stopped (%d completion events lost since start)", completionsLost.Load()))
++	}
+ }

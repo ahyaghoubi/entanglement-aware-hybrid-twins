@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 760" font-family="'Plus Jakarta Sans', 'Segoe UI', Helvetica, Arial, sans-serif">
+  <style>
+    .plane   { fill:#F2F5F7; stroke:#9AA7B1; stroke-width:1.5; stroke-dasharray:6 5; rx:14; }
+    .ktwin   { fill:#D7EEF0; stroke:#0E7C86; stroke-width:1.6; rx:9; }
+    .new     { fill:#FDE4D3; stroke:#FA6419; stroke-width:2; rx:9; }
+    .ext     { fill:#ECEFF2; stroke:#6B7785; stroke-width:1.4; rx:9; }
+    .lbl     { font-size:13px; fill:#16242E; }
+    .lblw    { font-size:13px; fill:#0B3A40; font-weight:600; }
+    .sub     { font-size:11px; fill:#46535E; }
+    .plabel  { font-size:13px; font-weight:700; fill:#5A6772; letter-spacing:.5px; }
+    .title   { font-size:19px; font-weight:700; fill:#16242E; }
+    .edge    { stroke:#6B7785; stroke-width:1.6; fill:none; marker-end:url(#arr); }
+    .edgeNew { stroke:#FA6419; stroke-width:1.8; fill:none; marker-end:url(#arrO); stroke-dasharray:5 4; }
+  </style>
+  <defs>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#6B7785"/></marker>
+    <marker id="arrO" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#FA6419"/></marker>
+  </defs>
+
+  <text x="28" y="34" class="title">Entanglement-aware hybrid serverless DT platform (KTWIN extended)</text>
+
+  <!-- legend -->
+  <rect x="640" y="20" width="14" height="14" class="ktwin"/><text x="660" y="32" class="sub">KTWIN (base)</text>
+  <rect x="762" y="20" width="14" height="14" class="new"/><text x="782" y="32" class="sub">New (thesis)</text>
+  <rect x="892" y="20" width="14" height="14" class="ext"/><text x="912" y="32" class="sub">3rd-party</text>
+
+  <!-- ===================== CLOUD TIER ===================== -->
+  <rect x="24" y="54" width="952" height="486" class="plane"/>
+  <text x="40" y="76" class="plabel">CLOUD TIER  ·  Kubernetes (k3d / kind)</text>
+
+  <!-- Control plane -->
+  <rect x="44" y="90" width="470" height="180" class="plane"/>
+  <text x="58" y="110" class="plabel">CONTROL PLANE</text>
+  <rect x="60" y="122" width="200" height="64" class="ktwin"/>
+  <text x="72" y="146" class="lblw">KTWIN Operator</text>
+  <text x="72" y="164" class="sub">+ executionMode, odteTargets,</text>
+  <text x="72" y="178" class="sub">  placementPolicy  (new CRD fields)</text>
+  <rect x="280" y="122" width="216" height="64" class="ktwin"/>
+  <text x="292" y="146" class="lblw">Twin Graph</text>
+  <text x="292" y="164" class="sub">Redis cache (interface→instance</text>
+  <text x="292" y="178" class="sub">relationships)</text>
+  <rect x="60" y="196" width="436" height="60" class="new"/>
+  <text x="72" y="220" class="lblw">Entanglement-Aware Controller (EAC)</text>
+  <text x="72" y="238" class="sub">reads ODTE + queue depth + forecast → writes KEDA / mode-switch / placement</text>
+
+  <!-- Observability -->
+  <rect x="534" y="90" width="422" height="180" class="plane"/>
+  <text x="548" y="110" class="plabel">OBSERVABILITY</text>
+  <rect x="552" y="122" width="180" height="50" class="ext"/>
+  <text x="566" y="152" class="lbl">Prometheus</text>
+  <rect x="750" y="122" width="186" height="50" class="ext"/>
+  <text x="764" y="152" class="lbl">Grafana dashboards</text>
+  <rect x="552" y="186" width="384" height="64" class="new"/>
+  <text x="566" y="210" class="lblw">ODTE metrics</text>
+  <text x="566" y="228" class="sub">ktwin_odte = Timeliness × Reliability × Availability</text>
+  <text x="566" y="242" class="sub">(per twin_interface / twin_instance)</text>
+
+  <!-- Application plane -->
+  <rect x="44" y="286" width="912" height="238" class="plane"/>
+  <text x="58" y="306" class="plabel">APPLICATION PLANE</text>
+
+  <rect x="60" y="320" width="120" height="56" class="ktwin"/>
+  <text x="74" y="344" class="lblw">Gateway</text>
+  <text x="74" y="362" class="sub">MQTT/AMQP/HTTP</text>
+
+  <rect x="208" y="320" width="170" height="56" class="ktwin"/>
+  <text x="222" y="344" class="lblw">Event Broker</text>
+  <text x="222" y="362" class="sub">RabbitMQ (Knative)</text>
+  <rect x="208" y="386" width="170" height="40" class="new"/>
+  <text x="222" y="411" class="lblw">KEDA — queue-depth scaling</text>
+
+  <rect x="406" y="320" width="150" height="56" class="ktwin"/>
+  <text x="420" y="344" class="lblw">Dispatchers</text>
+  <text x="420" y="362" class="sub">protocol convert + route</text>
+
+  <!-- hybrid twin services -->
+  <rect x="584" y="312" width="200" height="118" class="plane"/>
+  <text x="596" y="330" class="plabel">TWIN SERVICES (hybrid)</text>
+  <rect x="596" y="338" width="176" height="40" class="ktwin"/>
+  <text x="610" y="363" class="lbl">serverless (Knative, →0)</text>
+  <rect x="596" y="384" width="176" height="40" class="new"/>
+  <text x="610" y="409" class="lblw">microservice (Deployment)</text>
+
+  <rect x="812" y="320" width="128" height="56" class="new"/>
+  <text x="826" y="344" class="lblw">ODTE Collector</text>
+  <text x="826" y="362" class="sub">emits entanglement</text>
+  <rect x="812" y="386" width="128" height="40" class="ext"/>
+  <text x="826" y="411" class="lbl">Event Store (Scylla)</text>
+
+  <!-- application-plane flow arrows -->
+  <path class="edge" d="M180,348 L206,348"/>
+  <path class="edge" d="M378,348 L404,348"/>
+  <path class="edge" d="M556,348 L582,348"/>
+  <path class="edge" d="M784,352 L810,352"/>
+  <path class="edge" d="M876,376 L876,384"/>
+
+  <!-- control/eac wiring -->
+  <path class="edgeNew" d="M744,250 C744,280 470,250 280,318"/>
+  <text x="470" y="280" class="sub" fill="#FA6419">ODTE → EAC</text>
+  <path class="edgeNew" d="M293,256 C293,275 293,290 293,318"/>
+  <path class="edgeNew" d="M278,226 C150,250 150,300 178,344"/>
+  <text x="86" y="300" class="sub" fill="#FA6419">scale / mode</text>
+  <path class="edgeNew" d="M876,376 C940,300 900,250 880,250"/>
+
+  <!-- ===================== EDGE TIER ===================== -->
+  <rect x="24" y="556" width="952" height="120" class="plane"/>
+  <text x="40" y="578" class="plabel">EDGE TIER  ·  KubeEdge / labelled nodes  (link shaped with tc netem)</text>
+  <rect x="60" y="592" width="210" height="64" class="new"/>
+  <text x="74" y="616" class="lblw">Edge Twin Service replica</text>
+  <text x="74" y="634" class="sub">placed here when ODTE/latency demands</text>
+  <rect x="300" y="592" width="220" height="64" class="ext"/>
+  <text x="314" y="624" class="lbl">Edge node (offline-capable)</text>
+  <path class="edgeNew" d="M165,556 L165,590"/>
+  <text x="172" y="576" class="sub" fill="#FA6419">placement / migration</text>
+
+  <!-- devices -->
+  <rect x="560" y="592" width="396" height="64" class="ext"/>
+  <text x="574" y="618" class="lbl">IoT devices &amp; sensors — publish/subscribe (MQTT / AMQP / HTTP)</text>
+  <text x="574" y="638" class="sub">scaled-down NYC Smart City scenario · controlled degradation events</text>
+  <path class="edge" d="M620,592 C620,520 200,430 118,378"/>
+</svg>

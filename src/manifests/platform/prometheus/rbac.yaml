@@ -1,0 +1,49 @@
+# Minimal RBAC for Prometheus's own scrape-target discovery -- NOT the
+# prometheus-operator controller's RBAC (that came from its own upstream
+# bundle.yaml, applied separately; see versions.env/bring-up-log.md). This
+# is what the Prometheus *server* itself needs at runtime to resolve the
+# Endpoints/Pods behind a Service a ServiceMonitor selects.
+#
+# Cluster-scoped (not a namespaced Role) because `serviceMonitorSelector`/
+# `serviceMonitorNamespaceSelector` in prometheus.yaml are both empty
+# (match everything, everywhere) -- the minimal-bring-up choice documented
+# there. Scoped to exactly the three resources service discovery reads:
+# no node/cadvisor scraping, no ConfigMap secret access -- this bring-up
+# only scrapes this thesis's own HTTP /metrics endpoints (collector,
+# forecaster) via their ServiceMonitors, nothing platform-wide.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: prometheus
+  labels:
+    app.kubernetes.io/name: prometheus
+rules:
+  - apiGroups: [""]
+    resources: ["services", "endpoints", "pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    # `nodes` for the `role: node` service discovery in
+    # kubelet-cadvisor-scrape.yaml; `nodes/metrics` and `nodes/proxy` for
+    # the kubelet endpoints themselves. Without all three, every kubelet
+    # target comes back 401 and Prometheus reports it as simply *down*,
+    # with no error anywhere -- check `up{job="kubelet-cadvisor"}` after
+    # applying, never just that the pod restarted cleanly.
+    resources: ["nodes", "nodes/metrics", "nodes/proxy"]
+    verbs: ["get", "list", "watch"]
+  - nonResourceURLs: ["/metrics", "/metrics/cadvisor"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: prometheus
+  labels:
+    app.kubernetes.io/name: prometheus
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: prometheus
+subjects:
+  - kind: ServiceAccount
+    name: prometheus
+    namespace: ktwin

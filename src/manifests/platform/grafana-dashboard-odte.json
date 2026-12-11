@@ -1,0 +1,171 @@
+{
+  "__comment__": [
+    "Grafana dashboard for the ODTE-aware KTWIN extensions.",
+    "Every metric name referenced below is grep-verified by",
+    "src/tests/test_manifests.py to appear in src/odte_collector/ or",
+    "src/eac/ Python source -- no dangling metric references (see that",
+    "test's docstring for what 'appears in the source' means and does not",
+    "mean: a name existing as a literal in the source is not proof a",
+    "concrete exporter is wired up yet; panels below say so explicitly",
+    "where that gap exists, e.g. queue depth and replicas-per-mode).",
+    "This file has never been imported into a running Grafana; it is",
+    "reviewed for JSON validity and metric-name correctness only",
+    "(src/manifests/README.md states this plainly)."
+  ],
+  "title": "KTWIN ODTE and Hybrid Execution",
+  "uid": "ktwin-odte",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "timezone": "utc",
+  "time": { "from": "now-1h", "to": "now" },
+  "refresh": "30s",
+  "templating": {
+    "list": [
+      {
+        "name": "twin_interface",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+        "query": "label_values(ktwin_odte, twin_interface)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "ODTE per Twin Interface (PT->DT, ADR-0005 Eq. 6)",
+      "description": "ktwin_odte{direction=\"pt_to_dt\"}, one series per twin_instance. ADR-0005 Eq. (12) forbids collapsing PT->DT and DT->PT into one number, so this panel is scoped to direction=\"pt_to_dt\" only (docs/design.md: the primary controlled variable).",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "min": 0, "max": 1, "unit": "none" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ktwin_odte{direction=\"pt_to_dt\", twin_interface=~\"$twin_interface\"}",
+          "legendFormat": "{{twin_interface}}/{{twin_instance}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "T / R / A breakdown (ADR-0005 Eqs. 4-6)",
+      "description": "ktwin_timeliness, ktwin_reliability, ktwin_availability for the selected interface(s) -- the three weakest-link factors ODTE multiplies (docs/design.md: 'the OEE-style weakest-link property').",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "min": 0, "max": 1, "unit": "none" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ktwin_timeliness{direction=\"pt_to_dt\", twin_interface=~\"$twin_interface\"}",
+          "legendFormat": "T {{twin_interface}}/{{twin_instance}}"
+        },
+        {
+          "refId": "B",
+          "expr": "ktwin_reliability{direction=\"pt_to_dt\", twin_interface=~\"$twin_interface\"}",
+          "legendFormat": "R {{twin_interface}}/{{twin_instance}}"
+        },
+        {
+          "refId": "C",
+          "expr": "ktwin_availability{direction=\"pt_to_dt\", twin_interface=~\"$twin_interface\"}",
+          "legendFormat": "A {{twin_interface}}/{{twin_instance}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Observation histogram heatmap (ADR-0005 Eq. 2)",
+      "description": "rate(ktwin_observation_seconds_bucket[5m]) as a heatmap -- the raw per-update observation o_i (network + queueing + cold start + t_exec) this thesis's whole metric is built on. A widening/rightward-shifting band under load or a mode switch is the visual form of H4's claim.",
+      "type": "heatmap",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "options": { "calculate": false, "yAxis": { "unit": "s" } },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "heatmap",
+          "expr": "sum by (le) (rate(ktwin_observation_seconds_bucket{direction=\"pt_to_dt\", twin_interface=~\"$twin_interface\"}[5m]))",
+          "legendFormat": "{{le}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Queue depth (RabbitMQ)",
+      "description": "eac_queue_depth_messages, by interface -- the backlog (ready plus unacknowledged messages, ADR-0039 Decision 1; ready only until 07/11/2026) on each interface's queue as observed by the controller at its last reconcile. Exported by src/eac/loop.py (the controller is the only component that sees queue depth and the commanded mode together). The Prometheus fallback path in eac/monitor.py queries rabbitmq_queue_messages, the series RabbitMQ's own prometheus plugin exports, so no metric here has to be invented.",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "eac_queue_depth_messages{interface=~\"$twin_interface\"}",
+          "legendFormat": "{{interface}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Scaling / mode-switch actions (proxy for replicas per mode)",
+      "description": "eac_actions_total by kind and interface -- the EAC's own record of SetReplicas/SwitchMode/SetPlacement/NoAction actions it has EMITTED (eac/loop.py::Controller.actions_total). KNOWN GAP, stated rather than hidden: this is a proxy, not a true 'current replica count per mode' gauge -- the EAC (src/eac) holds that state in-process (eac/knowledge.py::InterfaceState.mode/.replicas) but does not currently export it as its own Prometheus series, and this thesis's own code exports no cluster read-back of actual replica counts either (ADR-0013: 'no controller-runtime niceties... no informers'). A real deployment would add a kube-state-metrics/Knative-autoscaler panel here; deliberately not referenced in this dashboard because those metric names do not appear in src/odte_collector or src/eac and would fail this file's own dangling-metric-reference test.",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (kind, interface) (rate(eac_actions_total{interface=~\"$twin_interface\"}[5m]))",
+          "legendFormat": "{{kind}} {{interface}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "ODTE Collector overhead (evaluation.md H5)",
+      "description": "ktwin_collector_processing_seconds_total (rate = self CPU-seconds/s spent handling sink requests) and ktwin_collector_events_processed_since_scrape -- ADR-0009 Decision 5: 'the collector's own CPU time and event throughput are exported as metrics so the overhead required by evaluation.md is measured, not assumed'.",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(ktwin_collector_processing_seconds_total[5m])",
+          "legendFormat": "processing seconds/s"
+        },
+        {
+          "refId": "B",
+          "expr": "ktwin_collector_events_processed_since_scrape",
+          "legendFormat": "events since last scrape"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "EAC reconcile overhead (bonus, evaluation.md H5)",
+      "description": "eac_reconcile_seconds -- the wall-clock duration of one MAPE-K pass (eac/loop.py module docstring: 'H5 requires controller overhead ... reported separately so net savings are honest'). Not one of the six panels named in the brief, but directly serves the same H5 requirement as the collector-overhead panel and reuses an already-exported metric, so it is included as a bonus rather than a padding panel.",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "datasource": { "type": "prometheus", "uid": "${DS_PROMETHEUS}" },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(eac_reconcile_seconds_bucket[5m])))",
+          "legendFormat": "p95 reconcile duration"
+        },
+        {
+          "refId": "B",
+          "expr": "rate(eac_reconciles_total[5m])",
+          "legendFormat": "reconciles/s"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "source_commit": "fc29a27c20ec03f4f9f647638e356976646bee08",
+  "status": "campaign 2 (ADR-0029): streetlight and device at a 10 s nominal period, so the collector's 60 s window expects six updates per instance and reliability moves in steps of 1/6, not all-or-nothing; campaign 1's file (60 s periods) is unchanged",
+  "td_rule": "largest collector histogram boundary not exceeding nominal_period_seconds / 10",
+  "interfaces": {
+    "ngsi-ld-city-parkingspot": {
+      "nominal_period_seconds": 30,
+      "payload": {
+        "status": "free"
+      }
+    },
+    "ngsi-ld-city-streetlight": {
+      "nominal_period_seconds": 10,
+      "payload": {
+        "powerState": "on"
+      }
+    },
+    "ngsi-ld-city-device": {
+      "nominal_period_seconds": 10,
+      "payload": {
+        "batteryLevel": 90,
+        "measurementFrequency": 15
+      }
+    }
+  }
+}

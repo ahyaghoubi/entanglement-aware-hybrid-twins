@@ -1,0 +1,51 @@
+# Host-reachable load endpoints, so the load generators on the host reach the
+# system under test without `kubectl port-forward` (bring-up-log.md,
+# 26/09/2026). A port-forward tunnels every byte through the API server:
+# it is not built for sustained traffic, and it sat unmeasured in front of the
+# system under test in every arm.
+#
+# NodePort, separate from the operator-owned ClusterIP Services
+# (`rabbitmq` belongs to the RabbitmqCluster, `ktwin-broker-ingress` to the
+# Broker) so that neither controller reverts it. Selectors copied from those
+# live Services. The host reaches a node's InternalIP on the k3d Docker
+# network directly (`kubectl get nodes -o wide`), e.g.
+#   --target-url http://<node-ip>:31080/  --mqtt-target <node-ip>:31883
+# externalTrafficPolicy stays Cluster: any node answers, and kube-proxy may add
+# one node-to-node hop to wherever the pod runs. That hop is the same for
+# every arm, since none of them moves RabbitMQ or the broker ingress.
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq-mqtt-host
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/part-of: ktwin-thesis-harness
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: rabbitmq
+  ports:
+    - name: mqtt
+      port: 1883
+      targetPort: 1883
+      nodePort: 31883
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ktwin-broker-ingress-host
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/part-of: ktwin-thesis-harness
+spec:
+  type: NodePort
+  selector:
+    eventing.knative.dev/broker: ktwin
+    eventing.knative.dev/brokerRole: ingress
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+      nodePort: 31080
+      protocol: TCP

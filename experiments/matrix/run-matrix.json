@@ -1,0 +1,340 @@
+{
+  "version": 2,
+  "note": "Amended 23/09/2026 before campaign measurements: 3 active one-neighbourhood scenarios x 7 active systems = 21 planned cells. Five-neighbourhood scenarios and external systems remain contingent. See ADR-0020 and docs/workload-audit.md.",
+  "repetition_policy": {
+    "minimum_per_cell": 10,
+    "adaptive": true,
+    "convergence_targets": {
+      "median": 0.1,
+      "p95": 0.2
+    },
+    "maximum_per_cell": 40,
+    "doc_ref": "docs/evaluation.md#method--rigour: 'start at 10 runs per scenario x system cell and continue until the bootstrap 95% CI half-width on the median is below a pre-declared fraction of the median'; see experiments/analysis/adaptive.py for the convergence check itself -- this harness only guarantees the pre-declared floor of 10 at expansion time, adaptive continuation beyond 10 is a campaign-driver decision made from analysis.adaptive.should_continue against real per-cell samples, not something a JSON file can pre-compute."
+  },
+  "interleaving": {
+    "pattern": "ABBA",
+    "description": "Per repetition block and per scenario: the active systems for that scenario are ordered (shuffled deterministically from the campaign seed), then that order is run forward then immediately reversed (A,B,...,N,N,...,B,A), so every system appears exactly twice per block and thermal drift/page-cache/background-OS effects load onto every arm equally (Mytkowicz et al. 2009; duet-style reasoning, Bulej et al. 2020). Blocks repeat until every system in the scenario has >= repetition_policy.minimum_per_cell runs. The arrival-sequence seed is identical for every run within one block (both/all systems replay the same trace slice) and is varied across blocks."
+  },
+  "cells": [
+    {
+      "id": "smart-city-1n-steady-ramp__ktwin-vanilla",
+      "system": "ktwin-vanilla",
+      "scenario": "smart-city-1n-steady-ramp"
+    },
+    {
+      "id": "smart-city-1n-steady-ramp__all-microservice",
+      "system": "all-microservice",
+      "scenario": "smart-city-1n-steady-ramp"
+    },
+    {
+      "id": "smart-city-1n-steady-ramp__over-provisioned",
+      "system": "over-provisioned",
+      "scenario": "smart-city-1n-steady-ramp"
+    },
+    {
+      "id": "smart-city-1n-steady-ramp__under-provisioned",
+      "system": "under-provisioned",
+      "scenario": "smart-city-1n-steady-ramp"
+    },
+    {
+      "id": "smart-city-1n-steady-ramp__opentwins-external",
+      "system": "opentwins-external",
+      "scenario": "smart-city-1n-steady-ramp"
+    },
+    {
+      "id": "smart-city-1n-steady-ramp__keda-reactive-strongest",
+      "system": "keda-reactive-strongest",
+      "scenario": "smart-city-1n-steady-ramp"
+    },
+    {
+      "id": "smart-city-1n-steady-ramp__ours-rule",
+      "system": "ours-rule",
+      "scenario": "smart-city-1n-steady-ramp"
+    },
+    {
+      "id": "smart-city-1n-steady-ramp__ours-predictive",
+      "system": "ours-predictive",
+      "scenario": "smart-city-1n-steady-ramp"
+    },
+    {
+      "id": "smart-city-5n-steady-ramp__ktwin-vanilla",
+      "system": "ktwin-vanilla",
+      "scenario": "smart-city-5n-steady-ramp"
+    },
+    {
+      "id": "smart-city-5n-steady-ramp__all-microservice",
+      "system": "all-microservice",
+      "scenario": "smart-city-5n-steady-ramp"
+    },
+    {
+      "id": "smart-city-5n-steady-ramp__over-provisioned",
+      "system": "over-provisioned",
+      "scenario": "smart-city-5n-steady-ramp"
+    },
+    {
+      "id": "smart-city-5n-steady-ramp__under-provisioned",
+      "system": "under-provisioned",
+      "scenario": "smart-city-5n-steady-ramp"
+    },
+    {
+      "id": "smart-city-5n-steady-ramp__opentwins-external",
+      "system": "opentwins-external",
+      "scenario": "smart-city-5n-steady-ramp"
+    },
+    {
+      "id": "smart-city-5n-steady-ramp__keda-reactive-strongest",
+      "system": "keda-reactive-strongest",
+      "scenario": "smart-city-5n-steady-ramp"
+    },
+    {
+      "id": "smart-city-5n-steady-ramp__ours-rule",
+      "system": "ours-rule",
+      "scenario": "smart-city-5n-steady-ramp"
+    },
+    {
+      "id": "smart-city-5n-steady-ramp__ours-predictive",
+      "system": "ours-predictive",
+      "scenario": "smart-city-5n-steady-ramp"
+    },
+    {
+      "id": "smart-city-5n-burst__ktwin-vanilla",
+      "system": "ktwin-vanilla",
+      "scenario": "smart-city-5n-burst"
+    },
+    {
+      "id": "smart-city-5n-burst__all-microservice",
+      "system": "all-microservice",
+      "scenario": "smart-city-5n-burst"
+    },
+    {
+      "id": "smart-city-5n-burst__over-provisioned",
+      "system": "over-provisioned",
+      "scenario": "smart-city-5n-burst"
+    },
+    {
+      "id": "smart-city-5n-burst__under-provisioned",
+      "system": "under-provisioned",
+      "scenario": "smart-city-5n-burst"
+    },
+    {
+      "id": "smart-city-5n-burst__opentwins-external",
+      "system": "opentwins-external",
+      "scenario": "smart-city-5n-burst"
+    },
+    {
+      "id": "smart-city-5n-burst__keda-reactive-strongest",
+      "system": "keda-reactive-strongest",
+      "scenario": "smart-city-5n-burst"
+    },
+    {
+      "id": "smart-city-5n-burst__ours-rule",
+      "system": "ours-rule",
+      "scenario": "smart-city-5n-burst"
+    },
+    {
+      "id": "smart-city-5n-burst__ours-predictive",
+      "system": "ours-predictive",
+      "scenario": "smart-city-5n-burst"
+    },
+    {
+      "id": "smart-city-5n-diurnal-replay__ktwin-vanilla",
+      "system": "ktwin-vanilla",
+      "scenario": "smart-city-5n-diurnal-replay"
+    },
+    {
+      "id": "smart-city-5n-diurnal-replay__all-microservice",
+      "system": "all-microservice",
+      "scenario": "smart-city-5n-diurnal-replay"
+    },
+    {
+      "id": "smart-city-5n-diurnal-replay__over-provisioned",
+      "system": "over-provisioned",
+      "scenario": "smart-city-5n-diurnal-replay"
+    },
+    {
+      "id": "smart-city-5n-diurnal-replay__under-provisioned",
+      "system": "under-provisioned",
+      "scenario": "smart-city-5n-diurnal-replay"
+    },
+    {
+      "id": "smart-city-5n-diurnal-replay__opentwins-external",
+      "system": "opentwins-external",
+      "scenario": "smart-city-5n-diurnal-replay"
+    },
+    {
+      "id": "smart-city-5n-diurnal-replay__keda-reactive-strongest",
+      "system": "keda-reactive-strongest",
+      "scenario": "smart-city-5n-diurnal-replay"
+    },
+    {
+      "id": "smart-city-5n-diurnal-replay__ours-rule",
+      "system": "ours-rule",
+      "scenario": "smart-city-5n-diurnal-replay"
+    },
+    {
+      "id": "smart-city-5n-diurnal-replay__ours-predictive",
+      "system": "ours-predictive",
+      "scenario": "smart-city-5n-diurnal-replay"
+    },
+    {
+      "id": "smart-city-5n-device-dropout__ktwin-vanilla",
+      "system": "ktwin-vanilla",
+      "scenario": "smart-city-5n-device-dropout"
+    },
+    {
+      "id": "smart-city-5n-device-dropout__all-microservice",
+      "system": "all-microservice",
+      "scenario": "smart-city-5n-device-dropout"
+    },
+    {
+      "id": "smart-city-5n-device-dropout__over-provisioned",
+      "system": "over-provisioned",
+      "scenario": "smart-city-5n-device-dropout"
+    },
+    {
+      "id": "smart-city-5n-device-dropout__under-provisioned",
+      "system": "under-provisioned",
+      "scenario": "smart-city-5n-device-dropout"
+    },
+    {
+      "id": "smart-city-5n-device-dropout__opentwins-external",
+      "system": "opentwins-external",
+      "scenario": "smart-city-5n-device-dropout"
+    },
+    {
+      "id": "smart-city-5n-device-dropout__keda-reactive-strongest",
+      "system": "keda-reactive-strongest",
+      "scenario": "smart-city-5n-device-dropout"
+    },
+    {
+      "id": "smart-city-5n-device-dropout__ours-rule",
+      "system": "ours-rule",
+      "scenario": "smart-city-5n-device-dropout"
+    },
+    {
+      "id": "smart-city-5n-device-dropout__ours-predictive",
+      "system": "ours-predictive",
+      "scenario": "smart-city-5n-device-dropout"
+    },
+    {
+      "id": "smart-city-1n-edge-latency-loss__ktwin-vanilla",
+      "system": "ktwin-vanilla",
+      "scenario": "smart-city-1n-edge-latency-loss"
+    },
+    {
+      "id": "smart-city-1n-edge-latency-loss__all-microservice",
+      "system": "all-microservice",
+      "scenario": "smart-city-1n-edge-latency-loss"
+    },
+    {
+      "id": "smart-city-1n-edge-latency-loss__over-provisioned",
+      "system": "over-provisioned",
+      "scenario": "smart-city-1n-edge-latency-loss"
+    },
+    {
+      "id": "smart-city-1n-edge-latency-loss__under-provisioned",
+      "system": "under-provisioned",
+      "scenario": "smart-city-1n-edge-latency-loss"
+    },
+    {
+      "id": "smart-city-1n-edge-latency-loss__opentwins-external",
+      "system": "opentwins-external",
+      "scenario": "smart-city-1n-edge-latency-loss"
+    },
+    {
+      "id": "smart-city-1n-edge-latency-loss__keda-reactive-strongest",
+      "system": "keda-reactive-strongest",
+      "scenario": "smart-city-1n-edge-latency-loss"
+    },
+    {
+      "id": "smart-city-1n-edge-latency-loss__ours-rule",
+      "system": "ours-rule",
+      "scenario": "smart-city-1n-edge-latency-loss"
+    },
+    {
+      "id": "smart-city-1n-edge-latency-loss__ours-predictive",
+      "system": "ours-predictive",
+      "scenario": "smart-city-1n-edge-latency-loss"
+    },
+    {
+      "id": "smart-city-1n-burst__ktwin-vanilla",
+      "system": "ktwin-vanilla",
+      "scenario": "smart-city-1n-burst"
+    },
+    {
+      "id": "smart-city-1n-burst__all-microservice",
+      "system": "all-microservice",
+      "scenario": "smart-city-1n-burst"
+    },
+    {
+      "id": "smart-city-1n-burst__over-provisioned",
+      "system": "over-provisioned",
+      "scenario": "smart-city-1n-burst"
+    },
+    {
+      "id": "smart-city-1n-burst__under-provisioned",
+      "system": "under-provisioned",
+      "scenario": "smart-city-1n-burst"
+    },
+    {
+      "id": "smart-city-1n-burst__opentwins-external",
+      "system": "opentwins-external",
+      "scenario": "smart-city-1n-burst"
+    },
+    {
+      "id": "smart-city-1n-burst__keda-reactive-strongest",
+      "system": "keda-reactive-strongest",
+      "scenario": "smart-city-1n-burst"
+    },
+    {
+      "id": "smart-city-1n-burst__ours-rule",
+      "system": "ours-rule",
+      "scenario": "smart-city-1n-burst"
+    },
+    {
+      "id": "smart-city-1n-burst__ours-predictive",
+      "system": "ours-predictive",
+      "scenario": "smart-city-1n-burst"
+    },
+    {
+      "id": "smart-city-1n-device-dropout__ktwin-vanilla",
+      "system": "ktwin-vanilla",
+      "scenario": "smart-city-1n-device-dropout"
+    },
+    {
+      "id": "smart-city-1n-device-dropout__all-microservice",
+      "system": "all-microservice",
+      "scenario": "smart-city-1n-device-dropout"
+    },
+    {
+      "id": "smart-city-1n-device-dropout__over-provisioned",
+      "system": "over-provisioned",
+      "scenario": "smart-city-1n-device-dropout"
+    },
+    {
+      "id": "smart-city-1n-device-dropout__under-provisioned",
+      "system": "under-provisioned",
+      "scenario": "smart-city-1n-device-dropout"
+    },
+    {
+      "id": "smart-city-1n-device-dropout__opentwins-external",
+      "system": "opentwins-external",
+      "scenario": "smart-city-1n-device-dropout"
+    },
+    {
+      "id": "smart-city-1n-device-dropout__keda-reactive-strongest",
+      "system": "keda-reactive-strongest",
+      "scenario": "smart-city-1n-device-dropout"
+    },
+    {
+      "id": "smart-city-1n-device-dropout__ours-rule",
+      "system": "ours-rule",
+      "scenario": "smart-city-1n-device-dropout"
+    },
+    {
+      "id": "smart-city-1n-device-dropout__ours-predictive",
+      "system": "ours-predictive",
+      "scenario": "smart-city-1n-device-dropout"
+    }
+  ]
+}

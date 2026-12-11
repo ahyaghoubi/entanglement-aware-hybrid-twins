@@ -1,0 +1,230 @@
+{
+  "version": 1,
+  "note": "The seven Baselines bullets of docs/evaluation.md, expanded into nine concrete systems (bullets 3 and 7 each name two systems), plus serverless-tuned for campaign 4 (ADR-0038 Decision 5). Bullet 6, the published-forecasting reference, is included as a contingent system so the matrix and evaluation.md agree; it is excluded from a campaign unless contingent systems are enabled. Manifest paths are the campaign-4 overlay profile; campaigns 2 and 3 ran the values now under src/manifests/overlays/campaign-3/ (apply.sh --profile campaign-3).",
+  "systems": [
+    {
+      "id": "ktwin-vanilla",
+      "label": "KTWIN-vanilla (all-serverless, reactive Knative concurrency)",
+      "role": "baseline",
+      "primary_reference": true,
+      "contingent": false,
+      "selects": {
+        "manifests": [
+          "src/manifests/overlays/ktwin-vanilla/kustomization.yaml",
+          "src/manifests/overlays/ktwin-vanilla/twin-interfaces.yaml"
+        ],
+        "flags": {
+          "execution_mode": "serverless",
+          "autoscaler": "knative-kpa",
+          "eac_enabled": false,
+          "forecaster_enabled": false,
+          "placement_enabled": false
+        }
+      },
+      "notes": "the primary reference baseline",
+      "doc_ref": "docs/evaluation.md#baselines (1)"
+    },
+    {
+      "id": "all-microservice",
+      "label": "All-microservice KTWIN (every twin a long-lived Deployment)",
+      "role": "baseline",
+      "primary_reference": false,
+      "contingent": false,
+      "selects": {
+        "manifests": [
+          "src/manifests/overlays/all-microservice/kustomization.yaml",
+          "src/manifests/overlays/all-microservice/twin-interfaces.yaml"
+        ],
+        "flags": {
+          "execution_mode": "microservice",
+          "autoscaler": "none",
+          "replica_policy": "fixed-per-twin",
+          "eac_enabled": false,
+          "forecaster_enabled": false,
+          "placement_enabled": false
+        }
+      },
+      "notes": "the low-latency, high-idle-cost extreme",
+      "doc_ref": "docs/evaluation.md#baselines (2)"
+    },
+    {
+      "id": "over-provisioned",
+      "label": "Over-provisioned fixed-pod KTWIN",
+      "role": "baseline",
+      "primary_reference": false,
+      "contingent": false,
+      "selects": {
+        "manifests": [
+          "src/manifests/overlays/over-provisioned/kustomization.yaml",
+          "src/manifests/overlays/over-provisioned/twin-interfaces.yaml"
+        ],
+        "flags": {
+          "execution_mode": "microservice",
+          "autoscaler": "none",
+          "replica_policy": "fixed-over-provisioned",
+          "eac_enabled": false,
+          "forecaster_enabled": false,
+          "placement_enabled": false
+        }
+      },
+      "notes": "anchor, as in the KTWIN paper",
+      "doc_ref": "docs/evaluation.md#baselines (3a)"
+    },
+    {
+      "id": "under-provisioned",
+      "label": "Under-provisioned fixed-pod KTWIN",
+      "role": "baseline",
+      "primary_reference": false,
+      "contingent": false,
+      "selects": {
+        "manifests": [
+          "src/manifests/overlays/under-provisioned/kustomization.yaml",
+          "src/manifests/overlays/under-provisioned/twin-interfaces.yaml"
+        ],
+        "flags": {
+          "execution_mode": "microservice",
+          "autoscaler": "none",
+          "replica_policy": "fixed-under-provisioned",
+          "eac_enabled": false,
+          "forecaster_enabled": false,
+          "placement_enabled": false
+        }
+      },
+      "notes": "anchor, as in the KTWIN paper",
+      "doc_ref": "docs/evaluation.md#baselines (3b)"
+    },
+    {
+      "id": "serverless-tuned",
+      "label": "Serverless tuned to rho* (Knative target x*, static min-scale, no controller)",
+      "role": "baseline",
+      "primary_reference": false,
+      "contingent": false,
+      "selects": {
+        "manifests": [
+          "src/manifests/overlays/serverless-tuned/kustomization.yaml",
+          "src/manifests/overlays/serverless-tuned/twin-interfaces.yaml"
+        ],
+        "flags": {
+          "execution_mode": "serverless",
+          "autoscaler": "knative-kpa",
+          "replica_policy": "static-min-scale-rho-sized",
+          "eac_enabled": false,
+          "forecaster_enabled": false,
+          "placement_enabled": false
+        }
+      },
+      "notes": "campaign 4 only: the settings-only alternative to switching (min-scale ceil(base arrivals / (capacity_hz x rho*)) per loaded interface, target x* = 2); if the switching hybrid cannot beat it, that is RQ2's answer",
+      "doc_ref": "docs/decisions/ADR-0038-one-utilisation-target-for-both-forms.md (Decision 5)"
+    },
+    {
+      "id": "opentwins-external",
+      "label": "OpenTwins-style external microservice DT (optional sanity-check baseline)",
+      "role": "baseline",
+      "primary_reference": false,
+      "contingent": true,
+      "selects": {
+        "manifests": [],
+        "flags": {
+          "execution_mode": "n/a",
+          "external_system": true
+        }
+      },
+      "notes": "an independent, non-KTWIN system to sanity-check against, if time allows",
+      "doc_ref": "docs/evaluation.md#baselines (4)"
+    },
+    {
+      "id": "published-forecast-reference",
+      "label": "Published-forecasting reference (Prophet+LSTM pod-count predictor, re-implemented)",
+      "role": "baseline",
+      "primary_reference": false,
+      "contingent": true,
+      "selects": {
+        "manifests": [
+          "src/manifests/overlays/published-forecast-reference/kustomization.yaml",
+          "src/manifests/overlays/published-forecast-reference/twin-interfaces.yaml"
+        ],
+        "flags": {
+          "execution_mode": "serverless",
+          "autoscaler": "keda-queue-length",
+          "eac_enabled": false,
+          "forecaster_enabled": true,
+          "forecaster_model": "external-published-recipe",
+          "placement_enabled": false
+        }
+      },
+      "notes": "Anchors Ours-predictive against a peer-reviewed external design rather than only our own variants. Contingent: it requires re-implementing the Frontiers in Computer Science 2025 recipe (DOI 10.3389/fcomp.2025.1509165), which ADR-0011 treats as time-permitting. Its forecaster is deliberately NOT src/forecaster (that is Ours-predictive); this system needs a separate service implementing the published recipe, which does not exist yet.",
+      "doc_ref": "docs/evaluation.md#baselines (6)"
+    },
+    {
+      "id": "keda-reactive-strongest",
+      "label": "Reactive-strongest: KEDA RabbitMQ ExpectedQueueConsumptionTime",
+      "role": "baseline",
+      "primary_reference": false,
+      "contingent": false,
+      "selects": {
+        "manifests": [
+          "src/manifests/overlays/keda-reactive-strongest/kustomization.yaml",
+          "src/manifests/overlays/keda-reactive-strongest/twin-interfaces.yaml"
+        ],
+        "flags": {
+          "execution_mode": "microservice",
+          "autoscaler": "keda-queue",
+          "keda_scaling_mode": "ExpectedQueueConsumptionTime",
+          "eac_enabled": false,
+          "forecaster_enabled": false,
+          "placement_enabled": false
+        }
+      },
+      "notes": "the predictive layer must beat this, not a bare queue-length strawman",
+      "doc_ref": "docs/evaluation.md#baselines (5)"
+    },
+    {
+      "id": "ours-rule",
+      "label": "Ours-rule (EAC, threshold policy)",
+      "role": "sut",
+      "primary_reference": false,
+      "contingent": false,
+      "selects": {
+        "manifests": [
+          "src/manifests/overlays/ours-rule/kustomization.yaml",
+          "src/manifests/overlays/ours-rule/twin-interfaces.yaml"
+        ],
+        "flags": {
+          "execution_mode": "hybrid",
+          "autoscaler": "keda-queue-plus-eac",
+          "eac_enabled": true,
+          "eac_policy": "rule",
+          "forecaster_enabled": false,
+          "burst_guard_enabled": false,
+          "placement_enabled": false
+        }
+      },
+      "notes": "the contribution (ADR-0011): a good rule policy, not a strawman",
+      "doc_ref": "docs/evaluation.md#baselines (6a)"
+    },
+    {
+      "id": "ours-predictive",
+      "label": "Ours-predictive (EAC + forecast + burst guard on the reactive KEDA floor)",
+      "role": "sut",
+      "primary_reference": false,
+      "contingent": false,
+      "selects": {
+        "manifests": [
+          "src/manifests/overlays/ours-predictive/kustomization.yaml",
+          "src/manifests/overlays/ours-predictive/twin-interfaces.yaml"
+        ],
+        "flags": {
+          "execution_mode": "hybrid",
+          "autoscaler": "keda-queue-plus-eac",
+          "eac_enabled": true,
+          "eac_policy": "predictive",
+          "forecaster_enabled": true,
+          "burst_guard_enabled": true,
+          "placement_enabled": false
+        }
+      },
+      "notes": "must beat both Ours-rule and keda-reactive-strongest to be claimed as an improvement (ADR-0011); a negative result is reported, not hidden",
+      "doc_ref": "docs/evaluation.md#baselines (6b)"
+    }
+  ]
+}

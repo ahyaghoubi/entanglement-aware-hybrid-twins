@@ -1,0 +1,21 @@
+# The ODTE Collector as a reusable kustomize base.
+#
+# Deployed IDENTICALLY in every arm of the campaign, including every
+# baseline: the collector is how ODTE is measured, so varying it between
+# arms would vary the instrument along with the thing being measured
+# (src/manifests/README.md: "infrastructure shared by every arm of the
+# evaluation ... neither is itself a baseline or a treatment").
+#
+# `configmap.yaml` is deliberately EXCLUDED: each overlay generates its own
+# from its own `collector-config.json`, because the set of Twin Interfaces
+# and their T_d values is part of what a system definition selects. See
+# src/manifests/overlays/README.md.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ktwin
+resources:
+  - serviceaccount.yaml
+  - deployment.yaml
+  - service.yaml
+  - servicemonitor.yaml
+  - trigger.yaml

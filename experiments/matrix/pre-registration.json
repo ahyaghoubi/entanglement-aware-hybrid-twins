@@ -1,0 +1,201 @@
+{
+  "$comment": "Original plan registered 12/09/2026 at git_sha_at_registration. Version 2 amends scenario scope before campaign measurements; see docs/pre-registration.md and ADR-0020. Numeric margins, metrics and references remain as originally registered.",
+  "version": 2,
+  "registered_on": "12/09/2026",
+  "git_sha_at_registration": "5732ac2d0c0e2ef33872fe79a5aa5d789a54c47e",
+  "notes": "Primary system under test is `ours-rule`, not `ours-predictive`: ADR-0011 makes the rule-based controller the contribution and the forecasting layer a separately evaluated arm that must beat KEDA's strongest built-in policy. H1, H3, H4 and H5 are therefore decided on `ours-rule`; the predictive layer has its own criterion (H2-reaction-time) against `keda-reactive-strongest`. Amended 23/09/2026 before comparative data: confirmatory scenarios use the admitted one-neighbourhood inventory; five-neighbourhood scale is contingent. Original version 1 remains at git_sha_at_registration.",
+  "criteria": [
+    {
+      "id": "H1-latency-p95-non-inferiority",
+      "hypothesis": "H1_performance",
+      "kind": "non_inferiority",
+      "metric": "latency_p95",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "over-provisioned",
+      "contrast": "ratio",
+      "margin": 1.5,
+      "status": "confirmatory",
+      "scenarios": [
+        "smart-city-1n-steady-ramp",
+        "smart-city-1n-burst"
+      ],
+      "rationale": "THE HEADLINE PRE-REGISTRATION, and the M1 deliverable docs/timeline.md names. The reference is the over-provisioned baseline, which is this platform's latency FLOOR (every twin always on, generous replicas), not a typical configuration -- so this is a deliberately demanding comparison. The margin is 1.5x, chosen between two vacuous extremes. Bellavista et al. (FGCS 2024) measured serverless digital-twin deployments roughly an ORDER OF MAGNITUDE worse in response time than microservice equivalents; a margin anywhere near 10x would make H1 satisfiable by the exact failure mode the hybrid exists to avoid. A margin near 1.0, conversely, is unachievable by any configuration that actually saves anything: a hybrid that never scales a twin to zero simply IS the over-provisioned baseline, and H1's cost clause would fail instead. 1.5x is decisively better than the published serverless penalty (by roughly a factor of six) while leaving real room for scale-to-zero on cold twins. H1's own wording limits the claim to 'non-real-time industrial applications', which is what makes a 50% latency margin an acceptable trade at all; it would not be for hard real-time, and this thesis does not claim otherwise. Decided from the UPPER bound of the 95% bootstrap CI on the ratio of medians, one-sided: a non-significant difference test would NOT do, because absence of evidence of a difference is not evidence of equivalence."
+    },
+    {
+      "id": "H1-throughput-non-inferiority",
+      "hypothesis": "H1_performance",
+      "kind": "non_inferiority",
+      "metric": "throughput",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "contrast": "ratio",
+      "margin": 1.05,
+      "status": "confirmatory",
+      "scenarios": [
+        "smart-city-1n-steady-ramp",
+        "smart-city-1n-burst"
+      ],
+      "rationale": "H1 claims throughput no worse than the published baseline. Read as strict equality this would be unpassable in principle, since two arms never match exactly; read with a generous margin it would be meaningless. 1.05 permits at most a 5% shortfall, which is inside the run-to-run variance any single-machine testbed exhibits and therefore represents 'no worse' rather than 'slightly worse and we did not mind'. The contrast is oriented reference-over-treatment so the same one-sided upper-bound rule applies as for latency."
+    },
+    {
+      "id": "H1-cost-proxy-non-inferiority",
+      "hypothesis": "H1_performance",
+      "kind": "non_inferiority",
+      "metric": "cost_proxy",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "contrast": "ratio",
+      "margin": 1.1,
+      "status": "confirmatory",
+      "scenarios": [
+        "smart-city-1n-steady-ramp",
+        "smart-city-1n-burst"
+      ],
+      "rationale": "H1's third clause: resource use no worse than KTWIN-vanilla AFTER the controller's own overhead is accounted for. The metric is namespace-wide container CPU, so the entanglement controller, the collector and the forecaster are already inside the treatment arm's figure -- the comparison is honest by construction rather than by subtraction, and controller_overhead is additionally reported on its own so the reader can see what it cost. The 10% margin is wider than the throughput margin deliberately: the treatment arm is carrying components the baseline does not run at all, and a claim of exact parity while running strictly more software would invite the obvious objection."
+    },
+    {
+      "id": "H2-zero-manual-interventions",
+      "hypothesis": "H2_adaptability",
+      "kind": "threshold",
+      "metric": "manual_interventions",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": null,
+      "margin": 0,
+      "status": "confirmatory",
+      "scenarios": [
+        "smart-city-1n-device-dropout"
+      ],
+      "rationale": "H2's core claim is that the system reconfigures without manual intervention. The pre-registered target is literally zero, on every valid run, so a statistical comparison would be theatre: one intervention falsifies it. Evaluated on the degradation scenario, because that is where an adaptation is actually required."
+    },
+    {
+      "id": "H2-reaction-time-beats-strongest-reactive",
+      "hypothesis": "H2_adaptability",
+      "kind": "superiority",
+      "metric": "reaction_time",
+      "direction": "lower_is_better",
+      "treatment": "ours-predictive",
+      "reference": "keda-reactive-strongest",
+      "margin": 0.56,
+      "status": "confirmatory",
+      "scenarios": [
+        "smart-city-1n-burst",
+        "smart-city-1n-device-dropout"
+      ],
+      "rationale": "ADR-0011 makes this the bar the predictive layer must clear: it has to beat KEDA's strongest BUILT-IN policy (ExpectedQueueConsumptionTime), not a bare queue-length strawman, or the comparison proves nothing. Decided on the one-sided LOWER bound of the bootstrap CI on the Vargha-Delaney effect size, which must reach 0.56 -- Vargha and Delaney's own threshold for a SMALL effect. Requiring the lower bound to clear a small-effect threshold, rather than merely to exceed 0.5, means a statistically detectable but practically negligible advantage does not count as beating the baseline."
+    },
+    {
+      "id": "H3-zero-manual-tuning-actions",
+      "hypothesis": "H3_deployment_efficiency",
+      "kind": "threshold",
+      "metric": "manual_tuning_actions",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": null,
+      "margin": 0,
+      "status": "confirmatory",
+      "scenarios": [
+        "smart-city-1n-steady-ramp",
+        "smart-city-1n-burst"
+      ],
+      "rationale": "H3 claims `auto` mode removes manual per-twin scaling and mode decisions: the operator declares intent and the platform realises it. Zero tuning actions on every valid run is the operational form of that claim. Note the honest counterweight, reported alongside rather than hidden: the mechanism COSTS one added CRD field, which H3's own wording in docs/problem.md already concedes."
+    },
+    {
+      "id": "H3-cold-start-to-serving-time",
+      "hypothesis": "H3_deployment_efficiency",
+      "kind": "non_inferiority",
+      "metric": "cold_start_to_serving_time",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "contrast": "ratio",
+      "margin": 1.0,
+      "status": "exploratory",
+      "scenarios": [
+        "smart-city-1n-burst"
+      ],
+      "rationale": "EXPLORATORY, deliberately. Cold-to-serving time per mode is descriptive evidence for H3 rather than a claim the thesis stakes anything on, and the margin of 1.0 encodes an expectation (the hybrid should not make cold starts worse) rather than a pre-registered success condition. Reported with its interval either way; a failure here is a finding, not a refutation."
+    },
+    {
+      "id": "H4-odte-above-target-vs-vanilla",
+      "hypothesis": "H4_odte",
+      "kind": "superiority",
+      "metric": "odte_ge_target_fraction",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "margin": 0.64,
+      "status": "confirmatory",
+      "scenarios": [
+        "smart-city-1n-device-dropout"
+      ],
+      "rationale": "THE CENTRAL CLAIM OF THE THESIS: the entanglement-aware policy keeps entanglement above its per-twin target under degradation where the published baseline drops. The bar is correspondingly the highest in this plan -- the one-sided lower bound of the effect-size CI must reach 0.64, Vargha and Delaney's threshold for a MEDIUM effect. A thesis whose headline mechanism produced only a small, barely-detectable advantage over the platform it extends would not have earned the claim, and pre-registering a medium-effect bar is how that judgement is made before the data rather than after."
+    },
+    {
+      "id": "H4-odte-above-target-vs-strongest-reactive",
+      "hypothesis": "H4_odte",
+      "kind": "superiority",
+      "metric": "odte_ge_target_fraction",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": "keda-reactive-strongest",
+      "margin": 0.56,
+      "status": "confirmatory",
+      "scenarios": [
+        "smart-city-1n-device-dropout"
+      ],
+      "rationale": "The harder half of H4. Beating the published all-serverless baseline on entanglement is necessary but not sufficient: a sceptic's obvious reply is that a strong queue-aware reactive autoscaler would have done as well without any entanglement signal at all. This criterion is that objection, pre-registered. The bar is a small effect rather than a medium one because the reactive baseline is genuinely strong and the honest expected margin over it is narrower."
+    },
+    {
+      "id": "H5-cpu-seconds-per-event-vs-always-on",
+      "hypothesis": "H5_sustainability",
+      "kind": "superiority",
+      "metric": "cpu_seconds_per_event",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "all-microservice",
+      "margin": 0.64,
+      "status": "confirmatory",
+      "scenarios": [
+        "smart-city-1n-steady-ramp",
+        "smart-city-1n-burst"
+      ],
+      "rationale": "H5's PRIMARY measure, per docs/evaluation.md: CPU-seconds per processed event against the always-on baseline. The reference is `all-microservice` rather than `over-provisioned` because always-on is the property under test, and over-provisioning would make the comparison flatteringly easy. A medium-effect bar: scale-to-zero's entire justification is that it saves a substantial amount, so a marginal saving would not support the claim."
+    },
+    {
+      "id": "H5-joules-per-event-vs-always-on",
+      "hypothesis": "H5_sustainability",
+      "kind": "superiority",
+      "metric": "joules_per_event",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "all-microservice",
+      "margin": 0.56,
+      "status": "exploratory",
+      "scenarios": [
+        "smart-city-1n-steady-ramp"
+      ],
+      "rationale": "EXPLORATORY, matching docs/evaluation.md's own designation of Joules as a best-effort secondary measure. Energy attribution to workloads is an estimate from a CPU-proportional split, per-container attribution is documented as unreliable, and the measurement depends on host counters that may be unavailable. Pre-registering it as confirmatory would claim a confidence the instrument does not support."
+    },
+    {
+      "id": "RQ4-odte-latency-critical-at-edge",
+      "hypothesis": "H4_odte",
+      "kind": "superiority",
+      "metric": "odte_ge_target_fraction",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "margin": 0.56,
+      "status": "exploratory",
+      "scenarios": [
+        "smart-city-1n-edge-latency-loss"
+      ],
+      "rationale": "EXPLORATORY because the entire edge phase is contingent (ADR-0006's scope lock, re-checked at the M2 gate). If the phase is cut, this criterion is reported as not evaluated rather than quietly dropped; if it runs, it is reported as exploratory and does not contribute to the confirmatory verdict on H4."
+    }
+  ],
+  "amended_on": "23/09/2026",
+  "amendment_reference": "docs/decisions/ADR-0020-one-neighbourhood-smart-city-campaign.md"
+}

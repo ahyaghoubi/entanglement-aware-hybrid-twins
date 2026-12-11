@@ -1,0 +1,66 @@
+diff --git a/config/default/manager_auth_proxy_patch.yaml b/config/default/manager_auth_proxy_patch.yaml
+index 7cb816c..0ba0918 100644
+--- a/config/default/manager_auth_proxy_patch.yaml
++++ b/config/default/manager_auth_proxy_patch.yaml
+@@ -17,6 +17,7 @@ spec:
+                   operator: In
+                   values:
+                     - amd64
++                    - arm64
+                 - key: kubernetes.io/os
+                   operator: In
+                   values:
+diff --git a/config/manager/manager.yaml b/config/manager/manager.yaml
+index bda68ea..1a2b3c4 100644
+--- a/config/manager/manager.yaml
++++ b/config/manager/manager.yaml
+@@ -45,6 +45,7 @@ spec:
+                   operator: In
+                   values:
+                     - amd64
++                    - arm64
+                 - key: kubernetes.io/os
+                   operator: In
+                   values:
+diff --git a/internal/controller/core/mqtttrigger_controller.go b/internal/controller/core/mqtttrigger_controller.go
+index 7947001..0ec38bb 100644
+--- a/internal/controller/core/mqtttrigger_controller.go
++++ b/internal/controller/core/mqtttrigger_controller.go
+@@ -352,8 +352,7 @@ func (r *MQTTTriggerReconciler) getCloudEventDispatcherDeployment(mqttTrigger co
+ 				},
+ 				Spec: v1.PodSpec{
+ 					NodeSelector: map[string]string{
+-						"kubernetes.io/arch": "amd64",
+-						"ktwin-node":         "core",
++						"ktwin-node": "core",
+ 					},
+ 					Containers: []v1.Container{
+ 						{
+diff --git a/pkg/event-store/eventStore.go b/pkg/event-store/eventStore.go
+index b765e92..4ba05d2 100644
+--- a/pkg/event-store/eventStore.go
++++ b/pkg/event-store/eventStore.go
+@@ -98,8 +98,7 @@ func (t *eventStore) GetEventStoreService(eventStore *corev0.EventStore) *kservi
+ 					Spec: kserving.RevisionSpec{
+ 						PodSpec: corev1.PodSpec{
+ 							NodeSelector: map[string]string{
+-								"kubernetes.io/arch": "amd64",
+-								"ktwin-node":         "core",
++								"ktwin-node": "core",
+ 							},
+ 							Containers: []corev1.Container{
+ 								{
+diff --git a/pkg/service/service.go b/pkg/service/service.go
+index 6b27d3d..968934f 100644
+--- a/pkg/service/service.go
++++ b/pkg/service/service.go
+@@ -144,8 +144,7 @@ func (t *twinService) GetService(twinServiceParameters TwinServiceParameters) *k
+ 					Spec: kserving.RevisionSpec{
+ 						PodSpec: corev1.PodSpec{
+ 							NodeSelector: map[string]string{
+-								"kubernetes.io/arch": "amd64",
+-								"ktwin-node":         "service",
++								"ktwin-node": "core",
+ 							},
+ 							Containers: containers,
+ 						},

@@ -1,0 +1,81 @@
+# Scrape RabbitMQ's own Prometheus plugin.
+#
+# WHY THIS IS REQUIRED, not optional: without it the harness has no queue
+# depth at all, and `check_queue_depth_bounds`
+# (experiments/harness/fidelity.py) -- one of the fidelity monitors
+# docs/evaluation.md requires every run to record -- fails as "not
+# measured" on every single run of the campaign. Until 12/09/2026 this
+# cluster scraped exactly two targets, the ODTE Collector and the
+# forecaster, so every queue-path metric was unavailable and nobody had
+# noticed, because nothing had ever asked for one.
+#
+# Two endpoints, deliberately, because RabbitMQ splits its metrics:
+#
+#   /metrics           aggregated, cluster-wide counters with NO per-queue
+#                      or per-vhost labels
+#   /metrics/detailed  per-object families, opt-in per family, carrying
+#                      the `vhost`/`queue` labels
+#
+# `rabbitmq_queue_messages_ready` from the first is a single global gauge;
+# the per-queue series the EAC and the harness actually want is
+# `rabbitmq_detailed_queue_messages_ready{vhost="/",queue="..."}` from the
+# second, with `family=queue_coarse_metrics` selected. Both were confirmed
+# against this live cluster on 12/09/2026 by curling the endpoints
+# directly, not assumed from documentation:
+#
+#   rabbitmq_queue_messages_ready 170
+#   rabbitmq_detailed_queue_messages_ready{vhost="/",queue="ktwin.ngsi-ld-city-parkingspot.<broker-uid>"} 170
+#
+# That second series also closes the `ktwin_queue_depth` gap
+# src/manifests/README.md has carried as "a known gap, not a silent
+# assumption": the queue-depth dimension of the ODTE dashboard and of
+# eac/monitor.py now has a real Prometheus source, rather than only the
+# RabbitMQ management API's HTTP-Basic-authenticated JSON.
+#
+# `scrapeTimeout` is generous on the detailed endpoint: RabbitMQ computes
+# per-object families on request, so it is materially slower than the
+# aggregated one, and a timeout here shows up as an unexplained gap in
+# queue depth rather than as an error.
+#
+# FOUND LIVE 12/09/2026: that generous timeout was first written as 20s
+# against the same 15s interval as the aggregated endpoint, and
+# prometheus-operator rejected THE WHOLE ServiceMonitor for it --
+# "endpoints[1]: scrapeTimeout \"20s\" greater than scrapeInterval \"15s\"" --
+# so neither endpoint was scraped and the object simply never appeared in
+# Prometheus's target list. Worth noting for any future ServiceMonitor
+# here: the rejection is per-object, not per-endpoint, and it surfaces only
+# in the operator's own log (plus a Warning event on the object) -- the
+# ServiceMonitor itself still reads as perfectly healthy. The detailed
+# endpoint now scrapes every 30s, which is also plenty for queue depth.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: rabbitmq
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: rabbitmq
+spec:
+  selector:
+    matchLabels:
+      # The RabbitMQ Cluster Operator's own labels on the `rabbitmq`
+      # Service, read from the live object rather than guessed.
+      app.kubernetes.io/name: rabbitmq
+      app.kubernetes.io/component: rabbitmq
+  namespaceSelector:
+    matchNames:
+      - ktwin
+  endpoints:
+    # The Service's port 15692 is named `prometheus` by the Cluster
+    # Operator; referencing it by name rather than number survives any
+    # future port renumbering.
+    - port: prometheus
+      path: /metrics
+      interval: 15s
+      scrapeTimeout: 10s
+    - port: prometheus
+      path: /metrics/detailed
+      params:
+        family:
+          - queue_coarse_metrics
+      interval: 30s
+      scrapeTimeout: 20s

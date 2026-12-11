@@ -1,0 +1,75 @@
+# One exact-match Knative Trigger per measured physical publisher.
+# Cadence and interface scope: experiments/scenarios/smart-city-cadence.json; ADR-0020.
+#
+# Campaign 2 (ADR-0029): each Trigger now filters on the twin's COMPLETION
+# event, `ktwin.completion.<interface>`, not the raw `ktwin.real.<interface>`.
+# Subscribed to the raw event, the collector ran in parallel with the twin
+# service and could not see it; campaign 1's ODTE was the same in every arm
+# for that reason. Parallelism 100 so the collector's own delivery is never
+# the bottleneck it measures (eventing-rabbitmq's default is one message in
+# flight per Trigger).
+apiVersion: eventing.knative.dev/v1
+kind: Trigger
+metadata:
+  name: odte-collector-ngsi-ld-city-parkingspot
+  namespace: ktwin
+  annotations:
+    rabbitmq.eventing.knative.dev/parallelism: "100"
+  labels:
+    ktwin/twin-interface: ngsi-ld-city-parkingspot
+spec:
+  broker: ktwin
+  filter:
+    attributes:
+      type: "ktwin.completion.ngsi-ld-city-parkingspot"
+  subscriber:
+    ref:
+      apiVersion: v1
+      kind: Service
+      name: odte-collector
+      namespace: ktwin
+    uri: /events
+---
+apiVersion: eventing.knative.dev/v1
+kind: Trigger
+metadata:
+  name: odte-collector-ngsi-ld-city-streetlight
+  namespace: ktwin
+  annotations:
+    rabbitmq.eventing.knative.dev/parallelism: "100"
+  labels:
+    ktwin/twin-interface: ngsi-ld-city-streetlight
+spec:
+  broker: ktwin
+  filter:
+    attributes:
+      type: "ktwin.completion.ngsi-ld-city-streetlight"
+  subscriber:
+    ref:
+      apiVersion: v1
+      kind: Service
+      name: odte-collector
+      namespace: ktwin
+    uri: /events
+---
+apiVersion: eventing.knative.dev/v1
+kind: Trigger
+metadata:
+  name: odte-collector-ngsi-ld-city-device
+  namespace: ktwin
+  annotations:
+    rabbitmq.eventing.knative.dev/parallelism: "100"
+  labels:
+    ktwin/twin-interface: ngsi-ld-city-device
+spec:
+  broker: ktwin
+  filter:
+    attributes:
+      type: "ktwin.completion.ngsi-ld-city-device"
+  subscriber:
+    ref:
+      apiVersion: v1
+      kind: Service
+      name: odte-collector
+      namespace: ktwin
+    uri: /events

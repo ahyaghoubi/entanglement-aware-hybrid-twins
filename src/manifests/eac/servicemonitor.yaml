@@ -1,0 +1,18 @@
+# See src/manifests/README.md "Scrape configuration" and
+# ../collector/servicemonitor.yaml's header comment for the ServiceMonitor
+# vs annotations justification (same reasoning applies to both components).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: eac
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: eac
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: eac
+  endpoints:
+    - port: http-metrics
+      path: /metrics
+      interval: 30s

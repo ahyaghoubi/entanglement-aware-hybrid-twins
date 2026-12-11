@@ -1,0 +1,101 @@
+# GOLDEN MANIFEST -- conformance target, not applied to any cluster.
+#
+# Primary microservice-mode scaler: KEDA RabbitMQ QueueLength trigger
+# (docs/implementation.md "Autoscaling wiring": "Primary trigger
+# mode: QueueLength"; ADR-0004 item 3: "microservice/worker mode ->
+# Deployment + KEDA (queue-depth)"). Serves RQ3 (H1, H2) as the reactive
+# scaling floor for the microservice arm.
+#
+# KEDA pin: v2.20.1 (see ../platform/versions.env). Trigger field names
+# verified against the KEDA 2.20 RabbitMQ scaler docs
+# (https://keda.sh/docs/2.20/scalers/rabbitmq-queue/, fetched 02/09/2026).
+#
+# Queue naming convention: "ktwin.<interface>.<broker-uid>", vhost "/" --
+# FOUND AND FIXED 04/09/2026 (was "<interface>-queue", an assumed
+# convention this file's own header used to admit was "NOT a verified
+# upstream KTWIN queue-naming scheme"). Verified live against a real
+# cluster instead of guessed again: eventing-rabbitmq's Broker creates
+# each Trigger's consumer queue exactly as "ktwin.<interface>.<broker-uid>"
+# (e.g. "ktwin.ngsi-ld-city-parkingspot.<uid>" -- see docs/bring-up-log.md).
+# The golden value below uses the operator's own envtest fixture
+# testBrokerUID = "test-broker-uid" (twininterface_rendering_test.go), not
+# a real cluster's own randomly-generated Broker UID.
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: airq-rabbitmq-trigger-auth-http
+  namespace: ktwin
+spec:
+  # The management API credential (ADR-0032), the same one
+  # drain-time-scaledobject.yaml uses: over AMQP the scaler counts only
+  # ready messages, and at Trigger parallelism 100 up to 100 delivered but
+  # unacknowledged events per queue were invisible to it. History: the AMQP
+  # form used the Cluster Operator's "rabbitmq-default-user" Secret, key
+  # "connection_string" (FOUND AND FIXED 04/09/2026: the earlier
+  # "ktwin-rabbitmq-management-conn" has no "host" key).
+  secretTargetRef:
+    - parameter: host
+      name: ktwin-rabbitmq-management-conn-http
+      key: host
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: airq-scaledobject
+  namespace: ktwin
+  labels:
+    ktwin/twin-interface: airq
+  annotations:
+    thesis/rq: "RQ3"
+    thesis/hypotheses: "H1,H2"
+spec:
+  scaleTargetRef:
+    name: airq
+    kind: Deployment
+  # KEDA docs: QueueLength/MessageRate default polling is fine (no
+  # ExpectedQueueConsumptionTime constraint here -- that is the drain-time
+  # baseline in drain-time-scaledobject.yaml, not this trigger).
+  pollingInterval: 15
+  cooldownPeriod: 60
+  # Always-on: microservice mode keeps one replica (ADR-0004, ADR-0032).
+  minReplicaCount: 1
+  maxReplicaCount: 10
+  # Operator patch 0009 (campaign-4-findings item 17): the HPA behaviour KEDA
+  # hands to the HPA it creates, on every policy, mirroring the serverless
+  # form. Scale-down: a 300 s stabilisation window (scale-down-delay 5m,
+  # ADR-0030), then at most half the pods per 60 s (KPA max-scale-down-rate
+  # 2.0). Scale-up: no window and a 1000x ceiling per 15 s (KPA
+  # max-scale-up-rate 1000), unrestricted in practice. Operator-owned: it is
+  # re-rendered on every reconcile, while the replica bounds above stay the
+  # EAC's once the object exists (patch 0004).
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          selectPolicy: Max
+          policies:
+            - type: Percent
+              value: 100000
+              periodSeconds: 15
+        scaleDown:
+          stabilizationWindowSeconds: 300
+          selectPolicy: Max
+          policies:
+            - type: Percent
+              value: 50
+              periodSeconds: 60
+  triggers:
+    - type: rabbitmq
+      metadata:
+        # Ready plus unacknowledged (no excludeUnacknowledged), ADR-0032.
+        protocol: http
+        mode: QueueLength
+        # Messages-per-replica threshold: one replica handles ~20 queued
+        # messages before KEDA scales out (illustrative; tuned empirically
+        # in the evaluation campaign, not derived from a formula).
+        value: "20"
+        queueName: ktwin.airq.test-broker-uid
+        vhostName: "/"
+      authenticationRef:
+        name: airq-rabbitmq-trigger-auth-http

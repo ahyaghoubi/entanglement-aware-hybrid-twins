@@ -1,0 +1,99 @@
+# ODTE Collector Deployment. ADR-0009 item 3: "The ODTE Collector does not
+# read the event store. It is a Knative Trigger sink: it receives
+# CloudEvents from the broker and computes T, R and A from event metadata
+# in memory." Single replica by construction: ADR-0009 item 5 / Consequences
+# -- "Collector state is bounded ... Restart semantics: an in-memory
+# collector loses its window on restart" -- more than one replica would
+# split the CloudEvent stream across independent windows and silently
+# corrupt Eq. (4)/(5)'s counts, so this is not a scale-out-later concern,
+# it is a correctness invariant of the current design (documented, not
+# hidden).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: odte-collector
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: odte-collector
+    app.kubernetes.io/part-of: ktwin-operator
+spec:
+  replicas: 1
+  strategy:
+    # Recreate, not RollingUpdate: two collector pods running briefly
+    # together during a rolling update would (per the comment above) split
+    # the CloudEvent stream across two independent in-memory windows. A
+    # short gap in Trigger delivery during Recreate is the accepted cost
+    # (ADR-0009 Consequences: "ODTE has a warm-up gap of one window after
+    # any collector restart... runs must discard the first window").
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: odte-collector
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: odte-collector
+    spec:
+      serviceAccountName: odte-collector
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: odte-collector
+          # Built and smoke-tested against a real cluster 03/09/2026 from
+          # the repo-root Dockerfile (`docker build --build-arg
+          # PACKAGE=odte_collector`) -- see docs/bring-up-log.md. This
+          # dev.local tag is this bring-up's own convention (Knative
+          # Serving's config-deployment ConfigMap skips tag resolution for
+          # it by default; irrelevant for a plain Deployment like this one,
+          # but kept consistent with every other locally-built image in
+          # this repo). Still needs a real registry
+          # (ghcr.io/<real-owner>/thesis-odte-collector) for anything
+          # beyond laptop bring-up.
+          image: dev.local/ktwin-thesis/odte-collector:0.1.0
+          imagePullPolicy: IfNotPresent
+          args: ["-m", "odte_collector", "--config", "/etc/odte-collector/config.json"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            # odte_collector/config.py's KTWIN_ODTE_* env overrides are
+            # deliberately NOT used here: the ConfigMap already sets
+            # listen_host/listen_port/window_seconds explicitly, and mixing
+            # both mechanisms for the same fields is a foot-gun this
+            # manifest avoids on purpose.
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          volumeMounts:
+            - name: config
+              mountPath: /etc/odte-collector
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+      volumes:
+        - name: config
+          configMap:
+            name: odte-collector-config

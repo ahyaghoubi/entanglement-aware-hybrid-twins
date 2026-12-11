@@ -1,0 +1,77 @@
+diff --git a/dtdl/Administrative Area/1-Neighbourhood-interface.yaml b/dtdl/Administrative Area/1-Neighbourhood-interface.yaml
+index 95d3e38..7028490 100644
+--- a/dtdl/Administrative Area/1-Neighbourhood-interface.yaml	
++++ b/dtdl/Administrative Area/1-Neighbourhood-interface.yaml	
+@@ -21,6 +21,6 @@ spec:
+     template:
+       spec:
+         containers:
+-        - image: ghcr.io/open-digital-twin/ktwin-neighborhood-service:0.1
++        - image: dev.local/open-digital-twin/ktwin-neighborhood-service:0.1
+           imagePullPolicy: IfNotPresent
+           name: neighborhood
+diff --git a/dtdl/City Object/1-Pole-interface.yaml b/dtdl/City Object/1-Pole-interface.yaml
+index 5866d26..da9848f 100644
+--- a/dtdl/City Object/1-Pole-interface.yaml	
++++ b/dtdl/City Object/1-Pole-interface.yaml	
+@@ -37,7 +37,7 @@ spec:
+     template:
+       spec:
+         containers:
+-        - image: ghcr.io/open-digital-twin/ktwin-pole-service:0.1
++        - image: dev.local/open-digital-twin/ktwin-pole-service:0.1
+           imagePullPolicy: IfNotPresent
+           name: city-pole
+           resources: {}
+diff --git a/dtdl/Parking/Off Street Parking/1-OffStreetParking-Interface.yaml b/dtdl/Parking/Off Street Parking/1-OffStreetParking-Interface.yaml
+index 0b4357a..4962a73 100644
+--- a/dtdl/Parking/Off Street Parking/1-OffStreetParking-Interface.yaml	
++++ b/dtdl/Parking/Off Street Parking/1-OffStreetParking-Interface.yaml	
+@@ -430,7 +430,7 @@ spec:
+     template:
+       spec:
+         containers:
+-        - image: ghcr.io/open-digital-twin/ktwin-parking-service:0.1
++        - image: dev.local/open-digital-twin/ktwin-parking-service:0.1
+           imagePullPolicy: IfNotPresent
+           name: city-pole
+           resources: {}
+diff --git a/dtdl/Parking/ParkingSpot/1-ParkingSpot-interface.yaml b/dtdl/Parking/ParkingSpot/1-ParkingSpot-interface.yaml
+index 5cdb0b0..8969cfe 100644
+--- a/dtdl/Parking/ParkingSpot/1-ParkingSpot-interface.yaml
++++ b/dtdl/Parking/ParkingSpot/1-ParkingSpot-interface.yaml
+@@ -82,7 +82,7 @@ spec:
+     template:
+       spec:
+         containers:
+-        - image: ghcr.io/open-digital-twin/ktwin-parking-spot-service:0.1
++        - image: dev.local/open-digital-twin/ktwin-parking-spot-service:0.1
+           imagePullPolicy: IfNotPresent
+           name: city-pole
+           resources: {}
+diff --git a/dtdl/Streetlights/1-Streetlight-Interface.yaml b/dtdl/Streetlights/1-Streetlight-Interface.yaml
+index fee2eea..d6bbf93 100644
+--- a/dtdl/Streetlights/1-Streetlight-Interface.yaml
++++ b/dtdl/Streetlights/1-Streetlight-Interface.yaml
+@@ -162,7 +162,7 @@ spec:
+     template:
+       spec:
+         containers:
+-        - image: ghcr.io/open-digital-twin/ktwin-streetlight-service:0.1
++        - image: dev.local/open-digital-twin/ktwin-streetlight-service:0.1
+           imagePullPolicy: IfNotPresent
+           name: streetlight
+           resources: {}
+diff --git a/dtdl/crossdomain/1-Device-interface.yaml b/dtdl/crossdomain/1-Device-interface.yaml
+index e1d23f9..041ecfa 100644
+--- a/dtdl/crossdomain/1-Device-interface.yaml
++++ b/dtdl/crossdomain/1-Device-interface.yaml
+@@ -44,7 +44,7 @@ spec:
+     template:
+       spec:
+         containers:
+-        - image: ghcr.io/open-digital-twin/ktwin-device-service:0.1
++        - image: dev.local/open-digital-twin/ktwin-device-service:0.1
+           imagePullPolicy: IfNotPresent
+           name: device
+           resources: {}

@@ -1,0 +1,57 @@
+# Two Knative ConfigMap keys KTWIN's own base platform needs, applied as
+# partial ConfigMaps here (kubectl apply's strategic merge on ConfigMap
+# `data` only adds/overwrites the keys given, it does not remove the
+# others already set by the Knative Serving/Kourier install) rather than
+# the `kubectl patch --type merge` used the first time -- same end state,
+# reviewable as a file instead of a one-line shell command.
+#
+# Apply order: after Knative Serving core and Kourier
+# (docs/bring-up-log.md), before deploying any Twin Interface.
+
+---
+# KTWIN uses Knative's node-selector feature to place workloads onto
+# specific tier-labelled nodes (hack/knative-operator/config-features.yaml
+# in ktwin-operator: "KTWIN Requires nodeselector to be enabled" -- the
+# only non-default flag it sets). Disabled by default upstream because it
+# "cannot safely be disabled once enabled".
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: config-features
+  namespace: knative-serving
+data:
+  kubernetes.podspec-nodeselector: "enabled"
+
+---
+# Kourier, not Traefik (k3s's own default) or Istio (KTWIN's own upstream
+# default) -- see k3d-cluster-minimal.yaml's --disable=traefik and
+# docs/bring-up-sprint.md's minimal profile for why.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: config-network
+  namespace: knative-serving
+data:
+  ingress-class: kourier.ingress.networking.knative.dev
+
+---
+# Campaign 2 (ADR-0030), GLOBAL: every serverless form gets it, ktwin-vanilla
+# and the event store included, so no arm is tuned alone and vanilla is
+# disclosed as no longer at Knative's defaults.
+#
+# - target-burst-capacity "0": the activator stays in the request path only
+#   while a revision is at zero. At the default (200) it sat in the path at
+#   the 1-5 pods per revision campaign 1 saw, plus a Kourier hop, which is
+#   most of the serverless forms' extra CPU outside the namespace.
+# - scale-down-delay "5m": campaign 1's KPA created 109 twin pods in two
+#   rounds (median life about 6.5 min). An idle pod costs about 1 mCPU at
+#   node level, a churned one a cold start; five minutes is shorter than
+#   the low-duty scenario's idle gaps, so scale-to-zero still happens there.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: config-autoscaler
+  namespace: knative-serving
+data:
+  target-burst-capacity: "0"
+  scale-down-delay: "5m"

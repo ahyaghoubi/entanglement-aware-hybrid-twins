@@ -1,0 +1,30 @@
+# Merge patch for Knative Serving's config-features ConfigMap (ADR-0040
+# Decision 1). Applied by deploy-campaign4.sh's optional section with
+#
+#   kubectl -n knative-serving patch configmap config-features \
+#     --type merge --patch-file <this file>
+#
+# kubernetes.podspec-priorityclassname lets a Revision's pod spec carry
+# priorityClassName (disabled by default; verified in
+# pkg/apis/config/features.go at knative-v1.22.1). Without it Knative's
+# webhook rejects the serverless form of a Twin Interface that sets
+# spec.service.priorityClassName (operator patch 0010).
+#
+# kubernetes.podspec-nodeselector is restated, unchanged: KTWIN needs it
+# (../ktwin-bringup/knative-config-patches.yaml), a merge patch would keep it
+# anyway, and stating both keys means this file also works if someone applies
+# it with `kubectl apply` instead, where a missing key could be removed.
+#
+# Reverting: `kubectl -n knative-serving patch configmap config-features
+# --type merge -p '{"data":{"kubernetes.podspec-priorityclassname":"disabled"}}'`,
+# after every Twin Interface has dropped spec.service.priorityClassName (the
+# campaign-3 overlay profile sets it to null), or Knative will reject updates
+# to revisions that still carry it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: config-features
+  namespace: knative-serving
+data:
+  kubernetes.podspec-nodeselector: "enabled"
+  kubernetes.podspec-priorityclassname: "enabled"

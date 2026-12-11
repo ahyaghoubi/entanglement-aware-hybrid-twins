@@ -1,0 +1,34 @@
+# Decision register — what was decided, and what the supervisor is asked to confirm
+
+> Part of the [thesis documentation](README.md). Prev: [Risks](risks.md) · Next: [Glossary](glossary.md). Each decision is recorded as an [ADR](decisions/).
+
+These seven questions used to block P0. Each now has a **provisional decision with reasoning, consequences and a reversal trigger** recorded as an ADR, so the work could proceed without waiting on a meeting. They are provisional in one specific sense: the supervisor can overturn any of them, and each ADR states what would follow if they do.
+
+**How to use this page in a supervision meeting:** read the "Decision" column, say yes or no. A "no" does not need a redesign on the spot — the reversal trigger in each ADR already says what changes.
+
+| # | Question | Decision | Recorded in | If overturned |
+|---|----------|----------|-------------|---------------|
+| 1 | Is entanglement-aware hybrid management (D1+D2) the right headline, with edge scaled back and D4/D5 optional? | **Yes — D1+D2 is the contract.** D3 becomes a single flag-gated placement action; D4 is one showcase twin; D5 is out. An M2 gate re-checks D3/D4 against the remaining time. | [ADR-0006](decisions/ADR-0006-scope-lock.md) | If the edge dimension is required for the degree, D3 grows and D2's predictive layer is what gets cut. The six novelty deltas survive either way. |
+| 2 | Keep KTWIN's Smart City scenario, or switch to an IIoT/manufacturing one? | **Keep Smart City** (comparability with the published baseline is the experiment), **plus one manufacturing-flavoured actuating twin** — which is also what makes the DT→PT direction of ODTE measurable and gives the Industry 4.0 framing a concrete artefact. | [ADR-0007](decisions/ADR-0007-use-case.md) | If KTWIN's artefacts prove unusable in P1, fall back to a synthetic workload *derived from* the published update periods, and report the comparability loss — not a hand-built IIoT scenario. |
+| 3 | ODTE reporting policy: is PT→DT as the primary controlled variable acceptable? | **Yes.** PT→DT is the controlled variable; DT→PT is reported only for the showcase twin; the per-direction pair is **never** collapsed (Eq. 12); `A = 1` for PT→DT is reported as the published definition, not a simplification; aggregates are reported alongside per-instance values in both mean and weakest-link views. | [ADR-0008](decisions/ADR-0008-odte-reporting-policy.md) | Only the *scope* of the DT→PT direction is negotiable (it goes if the showcase twin is descoped). The no-collapse and `A = 1` items follow from the primary source and do not depend on scope. |
+| 4 | Event store: is single-node ScyllaDB acceptable for evaluation validity? | **Yes**, held identical across all arms and recorded per run — and, more importantly, **the ODTE Collector no longer reads the store at all**. It is a Knative Trigger sink, so store latency cannot leak into the metric being controlled. | [ADR-0009](decisions/ADR-0009-event-store-and-collector-path.md) (supersedes [ADR-0002](decisions/ADR-0002-event-store.md)) | If the broker cannot feed the sink at campaign rates, the collector samples at a documented rate (with the effect on `T`'s confidence stated) before it ever moves back onto the store. |
+| 5 | Is emulated edge acceptable, given no edge hardware? | **Yes** — labelled `tier=cloud`/`tier=edge` node groups plus calibrated `tc netem`, capped at six nodes. **KubeEdge is removed from the critical path** and named as future work, which also fixes a contradiction between [overview.md](overview.md) and [evaluation.md](evaluation.md). | [ADR-0010](decisions/ADR-0010-edge-emulation-confirmed.md) (supersedes [ADR-0003](decisions/ADR-0003-edge-emulation.md)) | If a second machine appears before P3, a two-machine topology replaces netem — and the single-shared-clock argument in [evaluation.md](evaluation.md#threats-to-validity) must then be re-examined, because it depends on one kernel clock. |
+| 6 | Is a strong rule-based controller sufficient, or is a learned policy expected as core? | **Rule-based is the contribution**, built properly (hysteresis, cool-downs, asymmetric revert dwell, sustained-breach windows, safety floors, fail-safe on stale metrics). Forecasting is a separately evaluated arm that must beat KEDA's drain-time policy, with a burst guard so a wrong forecast cannot overspend. **No learned/RL policy** — there is no training data before the campaign runs. | [ADR-0011](decisions/ADR-0011-rule-based-core-predictive-extension.md) | If a learned policy is required as core, the campaign shrinks to free the time. Dropping the rigour bar instead is not an acceptable trade. |
+| 7 | Thesis only, or also aim for a paper? | **Thesis first**, plus **one workshop/short paper on the ODTE measurement contribution** (formula resolution + validated collector), submitted only **after M3 results freeze**. A full systems paper on the controller is deferred past the defence. The artefact bar is fixed now, so it stops moving. | [ADR-0012](decisions/ADR-0012-venue-and-artefact-bar.md) | If no publication attempt is wanted, item 2 drops and the artefact bar stands — the thesis needs it regardless. |
+
+## One decision that was not on the list
+
+Building the components forced a choice the stack table had not anticipated, so it is recorded too:
+
+- **[ADR-0013](decisions/ADR-0013-implementation-language-split.md) — Python (stdlib only) for the new components; Go only for the operator fork.** The EAC only ever *expresses intent* (three merge patches), the collector is a data-plane HTTP sink and the forecaster is small numerical code, so none of them needs controller-runtime; the operator, which must render objects for the blue/green swap, still does. The decisive practical reason is that the Python components could be written and unit-tested immediately, and the trade-offs (two languages, no shared types, a polling single-replica controller) are stated in the ADR along with how the data contract keeps them honest.
+
+## What is still genuinely open
+
+Not decisions this project can make for itself:
+
+1. **Hardware.** Everything is sized for one machine with ≥ 32 GB RAM and 8 cores ([evaluation.md](evaluation.md#testbed)). If the available machine is smaller, the minimal profile applies and the scenario sizes shrink — a scope consequence, not a design one.
+2. **Whether the supervisor wants the edge dimension or a learned policy as core** — questions 1 and 6 above. Both have prepared reversal paths.
+3. **Venue and authorship** for the paper in [ADR-0012](decisions/ADR-0012-venue-and-artefact-bar.md).
+4. **Faculty defence scheduling**, which [timeline.md](timeline.md) already flags as outside our control.
+
+Everything else that used to live on this page is now either decided above or tracked as a risk in [risks.md](risks.md).

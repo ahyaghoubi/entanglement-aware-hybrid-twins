@@ -1,0 +1,42 @@
+# Helm values for ktwin-graph-redis (bitnami/redis chart 28.0.12), the Redis
+# behind ktwin-graph-store (graph-store.yaml).
+#
+# Carries only KTWIN's own customisations from ktwin-operator's
+# hack/redis/values.yaml -- auth password, AOF commonConfiguration, the
+# ktwin-node=core nodeSelector -- plus `architecture: standalone` for the
+# trimmed bring-up. Upstream's full 2400-line file cannot be used unmodified:
+# it hardcodes 2024-era Bitnami image tags that no longer pull since
+# Bitnami's August 2025 catalog restructuring (docs/bring-up-log.md, "Redis:
+# a real Bitnami catalog break"). The chart picks its own current image tags.
+#
+# This file was first used only as /tmp/ktwin-redis-values-trimmed.yaml on
+# the development laptop and never checked in; reconstructed here from that
+# log entry for the Linux measurement machine's bring-up (26/09/2026).
+#
+# The password is Bitnami's well-known chart-example value, unchanged by
+# upstream KTWIN and hardcoded in graph-store.yaml's CACHE_PASSWORD -- not a
+# real secret.
+#
+#   helm install ktwin-graph-redis oci://registry-1.docker.io/bitnamicharts/redis \
+#     --version 28.0.12 -n ktwin -f redis-values.yaml
+architecture: standalone
+auth:
+  enabled: true
+  password: "eYVX7EwVmmxKPCDmwMtyKVge8oLd2t81"
+commonConfiguration: |-
+  appendonly yes
+  save ""
+master:
+  nodeSelector:
+    ktwin-node: core
+  # Campaign 2 (ADR-0030): explicit resources. With none set the chart
+  # applies its own small resourcesPreset, and Redis was CFS-throttled for
+  # about 80 s in every campaign-1 run, in every arm: a shared bottleneck no
+  # arm could move. Upgrade with `helm upgrade ... -f redis-values.yaml`.
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi

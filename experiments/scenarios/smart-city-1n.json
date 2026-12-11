@@ -1,0 +1,42 @@
+{
+  "id": "smart-city-1n",
+  "label": "Smart City workload, 1 neighbourhood (scaled down)",
+  "neighbourhoods": 1,
+  "campaign_ready": true,
+  "instances_per_neighbourhood": {
+    "ngsi-ld-city-parkingspot": 1,
+    "city-pole": 10,
+    "ngsi-ld-city-streetlight": 10,
+    "ngsi-ld-city-offstreetparking": 1,
+    "ngsi-ld-city-device": 1,
+    "s4city-city-neighborhood": 1
+  },
+  "twin_interfaces": [
+    {
+      "name": "ngsi-ld-city-parkingspot",
+      "direction": "pt_to_dt",
+      "nominal_update_period_seconds": 30,
+      "desired_timeliness_td_seconds": 2,
+      "showcase": false,
+      "doc_ref": "experiments/scenarios/smart-city-cadence.json; ADR-0020"
+    },
+    {
+      "name": "ngsi-ld-city-streetlight",
+      "direction": "pt_to_dt",
+      "nominal_update_period_seconds": 60,
+      "desired_timeliness_td_seconds": 5,
+      "showcase": false,
+      "doc_ref": "experiments/scenarios/smart-city-cadence.json; ADR-0020"
+    },
+    {
+      "name": "ngsi-ld-city-device",
+      "direction": "pt_to_dt",
+      "nominal_update_period_seconds": 60,
+      "desired_timeliness_td_seconds": 5,
+      "showcase": false,
+      "doc_ref": "experiments/scenarios/smart-city-cadence.json; ADR-0020"
+    }
+  ],
+  "note": "Ready at the workload-inventory/cadence gate: the thesis-authored 24-instance graph is admitted on the dedicated local cluster, and a 65-second QoS1 publisher pilot delivered 407/407 accepted observations across all 12 physical publisher identities (23/09/2026). Exact inventory is rechecked before every real campaign. The measured Linux campaign and full-rate fidelity remain separate pending work.",
+  "doc_ref": "docs/workload-audit.md; docs/evaluation.md#workload--use-case; ADR-0007"
+}

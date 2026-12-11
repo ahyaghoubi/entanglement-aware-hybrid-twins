@@ -1,0 +1,123 @@
+# GOLDEN MANIFEST -- conformance target, not applied to any cluster.
+#
+# Realises: executionMode=microservice (docs/design.md "Hybrid execution
+# model": "microservice = plain Deployment + Service (always-on, no cold
+# start)"). Serves RQ2 (H1, H3) as the always-on arm and is what
+# eac/plan.py's `_rule_switch_to_microservice` moves a struggling
+# serverless twin INTO (ADR-0004: blue/green swap, never in-place
+# mutation of the Knative Service into this Deployment).
+#
+# Deliberately carries NO HorizontalPodAutoscaler: ADR-0004 Context --
+# "KEDA ... owns the HPA it creates (no second HPA on the same target)".
+# Scaling for this Deployment is entirely delegated to the KEDA
+# ScaledObjects in this directory (microservice-scaledobject.yaml /
+# drain-time-scaledobject.yaml / forecast-scaledobject.yaml), which is why
+# there is no `spec.replicas` fixed value either (KEDA manages it once the
+# ScaledObject exists; before that, `spec.replicas` is the operator's initial
+# render honouring the Twin Interface's `min_replicas`, here illustratively
+# 1 -- see eac/knowledge.py::InterfaceTargets.min_replicas).
+#
+# RECONCILED 03/09/2026 -- see serverless-knative-service.yaml's header for
+# why `nodeSelector` and the three KTWIN_*-prefixed env vars appear despite
+# not being part of the specification-only version of this file: the same
+# reasoning (PlacementPolicy.Tier placement; not regressing the
+# already-running smart-cities Twin Services' env-var contract) applies
+# identically to the microservice render path. The container's port name
+# (`http`, vs the serverless render's `http1`) and readinessProbe are NOT
+# something the operator adds or renames -- both renderServerless and
+# renderMicroservice copy `spec.service.template`'s containers verbatim
+# (modulo the appended env vars), so this scenario's own TwinInterface
+# fixture simply specifies a plain-`http`-named port with a readinessProbe,
+# appropriate for a runtime with no Knative-style implicit health handling.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: airq
+  namespace: ktwin
+  labels:
+    ktwin/twin-interface: airq
+    thesis/execution-mode: microservice
+  annotations:
+    thesis/rq: "RQ2"
+    thesis/hypotheses: "H1,H3"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      ktwin/twin-interface: airq
+  template:
+    metadata:
+      labels:
+        ktwin/twin-interface: airq
+        thesis/execution-mode: microservice
+    spec:
+      nodeSelector:
+        tier: cloud
+      # FOUND AND FIXED 11/09/2026: runAsNonRoot: true used to be set here
+      # too (Knative's own admission webhook rejects it on a Revision
+      # template, per serverless-knative-service.yaml's own comment, but a
+      # plain Deployment has no such restriction, so it stayed here) --
+      # confirmed live against a real Twin Interface's actual container
+      # image, none of the real Smart City service images declare a
+      # non-root user, so every pod failed outright,
+      # CreateContainerConfigError. These are third-party upstream demo
+      # images this thesis does not rebuild; removed rather than asserted
+      # against images that don't satisfy it.
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      # Operator patch 0009 (campaign-4-findings item 16): the serverless
+      # form's revision timeout, so the preStop sleep plus the twin server's
+      # 25 s graceful shutdown fit inside it.
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: airq
+          # Same application image as the serverless render: the mode
+          # switch changes the runtime object, never the twin service code
+          # (ADR-0004: "you cannot mutate one into the other in place", but
+          # the workload itself is unchanged).
+          image: ghcr.io/OWNER/thesis-twin-services/airq:0.1.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: TWIN_INTERFACE
+              value: "airq"
+            - name: ODTE_COLLECTOR_URL
+              value: "http://odte-collector.ktwin.svc.cluster.local:8080"
+            - name: KTWIN_BROKER
+              value: "http://broker-ingress.knative-eventing.svc.cluster.local/ktwin/ktwin"
+            - name: KTWIN_EVENT_STORE
+              value: "https://event-store.ktwin.example.com"
+            - name: KTWIN_GRAPH_URL
+              value: "http://ktwin-graph-store.ktwin.svc.cluster.local/api/v1/twin-graph"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+          # This fixture declares its own probe, so the operator keeps it.
+          # A container with none gets a TCP probe on its HTTP port (patch
+          # 0009, campaign-4-findings item 14), as Knative's queue-proxy
+          # does for the serverless form.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          # Patch 0009: endpoints and the dispatcher stop sending before
+          # SIGTERM reaches the twin server. The Smart City images are
+          # alpine-based, so `sleep` exists.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]

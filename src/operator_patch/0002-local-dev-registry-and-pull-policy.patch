@@ -1,0 +1,71 @@
+diff --git a/config/manager/kustomization.yaml b/config/manager/kustomization.yaml
+index a68501c..2622925 100644
+--- a/config/manager/kustomization.yaml
++++ b/config/manager/kustomization.yaml
+@@ -3,6 +3,6 @@ resources:
+ apiVersion: kustomize.config.k8s.io/v1beta1
+ kind: Kustomization
+ images:
+-- digest: sha256:d17285f3e2852023c0dc0d0389615ea96e81ed594d2de8fa480ca178ca2a7b08
+-  name: controller
+-  newName: ghcr.io/open-digital-twin/ktwin-operator
++- name: controller
++  newName: ktwin-operator
++  newTag: local
+diff --git a/config/manager/manager.yaml b/config/manager/manager.yaml
+index 1a2b3c4..5d6e7f8 100644
+--- a/config/manager/manager.yaml
++++ b/config/manager/manager.yaml
+@@ -65,7 +65,10 @@ spec:
+         - --leader-elect
+         image: controller:latest
+         name: manager
+-        imagePullPolicy: Always
++        imagePullPolicy: IfNotPresent
++        env:
++          - name: ENV
++            value: local
+         ports:
+           - containerPort: 8080
+             protocol: TCP
+diff --git a/internal/controller/core/mqtttrigger_controller.go b/internal/controller/core/mqtttrigger_controller.go
+index 0ec38bb..95484dd 100644
+--- a/internal/controller/core/mqtttrigger_controller.go
++++ b/internal/controller/core/mqtttrigger_controller.go
+@@ -193,7 +193,7 @@ func (r *MQTTTriggerReconciler) getMQQTDispatcherDeployment(mqttTrigger corev0.M
+ 						{
+ 							Name:            "mqtt-dispatcher",
+ 							Image:           naming.GetContainerRegistry("ktwin-mqtt-dispatcher:0.1"),
+-							ImagePullPolicy: v1.PullAlways,
++							ImagePullPolicy: v1.PullIfNotPresent,
+ 							Ports: []v1.ContainerPort{
+ 								{
+ 									ContainerPort: 5672,
+@@ -363,7 +363,7 @@ func (r *MQTTTriggerReconciler) getCloudEventDispatcherDeployment(mqttTrigger co
+ 						{
+ 							Name:            event.CLOUD_EVENT_DISPATCHER,
+ 							Image:           naming.GetContainerRegistry("ktwin-cloud-event-dispatcher:0.1"),
+-							ImagePullPolicy: v1.PullAlways,
++							ImagePullPolicy: v1.PullIfNotPresent,
+ 							Ports: []v1.ContainerPort{
+ 								{
+ 									ContainerPort: 5672,
+diff --git a/pkg/event-store/eventStore.go b/pkg/event-store/eventStore.go
+index 4ba05d2..b7e12ec 100644
+--- a/pkg/event-store/eventStore.go
++++ b/pkg/event-store/eventStore.go
+@@ -102,8 +102,12 @@ func (t *eventStore) GetEventStoreService(eventStore *corev0.EventStore) *kservi
+ 							},
+ 							Containers: []corev1.Container{
+ 								{
+-									Name:            EVENT_STORE_SERVICE + "-v1",
+-									Image:           naming.GetContainerRegistry(EVENT_STORE_SERVICE + ":0.1"),
++									Name: EVENT_STORE_SERVICE + "-v1",
++									// Always the real registry, regardless of ENV=local: this bring-up
++									// has no local build of ktwin-event-store (not part of any of the
++									// six cloned repos), so letting the shared dev.local prefix apply
++									// here breaks a component nothing local can satisfy.
++									Image:           naming.CONTAINER_REGISTRY + EVENT_STORE_SERVICE + ":0.1",
+ 									ImagePullPolicy: corev1.PullIfNotPresent,
+ 									Resources:       eventStore.Spec.Resources,
+ 									Env: []corev1.EnvVar{

@@ -1,0 +1,77 @@
+name: offline-checks
+
+# Only the offline-verifiable parts of the artefact run in CI: unit tests,
+# manifest and doc consistency checks, the ODTE Collector's self-validation
+# against a synthetic trace, and a dry-run expansion of the experiment matrix.
+# The measurement campaign needs a dedicated machine with a pinned CPU
+# governor, cpusets and energy counters (docs/evaluation.md), so it is
+# deliberately NOT run here: CI results say nothing about system performance.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege: no job pushes, comments, publishes or releases.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install test-only extras
+        # Runtime code has no dependencies at all; these are for the test
+        # cross-checks (pyyaml parses manifests, scipy independently verifies
+        # the hand-implemented statistics).
+        run: python -m pip install --upgrade pip && pip install -e '.[dev]'
+
+      - name: Run the test suite
+        run: python -m pytest
+
+      - name: ODTE Collector accuracy against a synthetic trace
+        run: PYTHONPATH=src python -m odte_collector.validation --tolerance 0.01
+
+      - name: Dry-run the experiment matrix
+        run: |
+          PYTHONPATH=src:experiments python -m harness run \
+            --matrix experiments/matrix/run-matrix.json --seed 42 --dry-run
+
+      - name: Preflight reports cleanly on a machine with no instrumentation
+        # Every check must report `skipped` with a reason here rather than a
+        # pass it did not verify; that is what makes the gate trustworthy on
+        # the real measurement machine.
+        run: PYTHONPATH=src:experiments python -m harness preflight --report-only
+
+  no-committed-results:
+    # Run records and result tables are regenerated, never committed
+    # (README.md, integrity rule 3).
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Reject committed run records and result tables
+        run: |
+          set -euo pipefail
+          if git ls-files experiments/runs experiments/results | grep -v '\.gitkeep$'; then
+            echo "Run records or result tables are committed; they must be regenerated, not stored." >&2
+            exit 1
+          fi
+          echo "No committed measurements. OK."

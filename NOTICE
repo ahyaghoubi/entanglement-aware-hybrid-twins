@@ -1,0 +1,14 @@
+Entanglement-aware hybrid execution for serverless digital twins
+Copyright 2026 Amirhossein Yaghoubi
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It builds on KTWIN, a serverless Kubernetes-based digital twin platform by
+Alexandre Gustavo Wermann and Juliano Araujo Wickboldt:
+https://github.com/Open-Digital-Twin
+
+The patches in src/operator_patch/ modify ktwin-operator, whose source files
+carry Apache License 2.0 headers (Copyright 2023). The patches in
+src/manifests/platform/ktwin-bringup/ modify ktwin-smart-cities-services and
+ktwin-smart-cities-dtd. Those upstream projects remain the work of their
+authors; this repository contains only the changes, to be applied to them.

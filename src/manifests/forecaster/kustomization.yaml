@@ -1,0 +1,18 @@
+# The forecaster as a reusable kustomize base.
+#
+# Included only by `ours-predictive` and the contingent
+# `published-forecast-reference` arm. It needs no ConfigMap -- its CLI
+# defaults are the deployment's configuration (src/manifests/README.md).
+#
+# Deploying it is NOT on its own what makes an arm predictive: since
+# 12/09/2026 the EAC's own `policy.forecast_enabled` declares that, so a
+# forecaster left running from a previously-applied arm cannot silently
+# turn a rule arm predictive midway through an interleaved campaign.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ktwin
+resources:
+  - serviceaccount.yaml
+  - deployment.yaml
+  - service.yaml
+  - servicemonitor.yaml

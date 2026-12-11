@@ -1,0 +1,32 @@
+# Mac-only functional generator. Its pod shares the local k3d VM with the SUT;
+# its timing and resource metrics must not be used as thesis measurements.
+# Create ConfigMap k6-burst-scripts from configs/k6/{burst,common}.js first.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: k6-full-burst-rehearsal
+  namespace: ktwin
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: k6
+          image: grafana/k6@sha256:4f82892217f3110cb233e2b2622bcc97fabc70f14bd241fbfbfe7305105c68aa
+          args: ["run", "--quiet", "/scripts/burst.js"]
+          env:
+            - {name: TARGET_URL, value: "http://ktwin-broker-ingress.ktwin.svc.cluster.local/"}
+            - {name: BASELINE_RATE_HZ, value: "5"}
+            - {name: BURST_RATE_HZ, value: "40"}
+            - {name: BURST_DURATION_SECONDS, value: "30"}
+            - {name: BURST_COUNT, value: "4"}
+            - {name: DURATION_SECONDS, value: "900"}
+            - {name: ARRIVAL_OFFSET_MS, value: "42"}
+          volumeMounts:
+            - {name: scripts, mountPath: /scripts}
+      volumes:
+        - name: scripts
+          configMap:
+            name: k6-burst-scripts

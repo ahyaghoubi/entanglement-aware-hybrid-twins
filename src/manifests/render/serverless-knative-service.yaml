@@ -1,0 +1,135 @@
+# GOLDEN MANIFEST -- conformance target, not applied to any cluster.
+#
+# Realises: executionMode=serverless (docs/design.md "Hybrid execution
+# model": "serverless = Knative Service (scale-to-zero)"; ADR-0004 item 3,
+# "serverless mode -> Knative KPA (request/concurrency, scale-to-zero)").
+# Serves: RQ2 (Hybrid execution, H1 latency/cost, H3 deployment efficiency)
+# and is the cold-start arm H4 (ODTE) contrasts against the warm-path
+# variant below.
+#
+# Example Twin Interface: "airq" (air-quality sensor), T_d = 0.2s / 200ms --
+# reusing ADR-0005's own worked example verbatim ("if Td is set to 200 ms
+# ... T(200ms, 5m, O) = 0.999") rather than inventing a new number, and a
+# nominal update period of 10s (docs/design.md's own example twin).
+#
+# This is the operator's *rendered output* for a TwinInterface with
+# `spec.executionMode: serverless`, per docs/operator_patch (out of this
+# package: the Go rendering logic itself). Conformance criterion
+# (src/operator_patch/README.md): the forked ktwin-operator's rendering for
+# this input must byte-for-byte match this file modulo name/namespace
+# substitution.
+#
+# RECONCILED 03/09/2026 against the real, now-implemented renderServerless
+# (src/operator_patch/README.md Sec 2): two fields added that the
+# specification-only version of this file omitted --
+#   - `nodeSelector: {tier: cloud}`: PlacementPolicy.Tier-driven placement
+#     (ADR-0010), replacing pkg/service/service.go's old hardcoded
+#     `{"ktwin-node": "core"}` now that Tier is a real CRD field. Matches
+#     this bring-up's own k3d node labels (`--node-label=tier=cloud,...`,
+#     src/manifests/platform/k3d-cluster*.yaml).
+#   - three extra env vars (`KTWIN_BROKER`/`KTWIN_EVENT_STORE`/
+#     `KTWIN_GRAPH_URL`): pkg/service/service.go's existing
+#     getTwinInterfaceContainers already appends these to every rendered
+#     container and is UNCHANGED by this fork -- dropping them here would
+#     have made this golden file diverge from reality, and silently
+#     changing getTwinInterfaceContainers to stop injecting them would have
+#     broken the already-running smart-cities Twin Services that read them
+#     (see docs/bring-up-log.md). `TWIN_INTERFACE`/`ODTE_COLLECTOR_URL`
+#     (this thesis's own two) come from the TwinInterface author's own
+#     `spec.service.template`, same as before; the operator appends its
+#     three afterwards, same order `getTwinInterfaceContainers` already
+#     uses.
+#
+# CORRECTED again 03/09/2026 against a REAL cluster, not just envtest (which
+# runs no admission webhooks and so could not catch this): a first attempt
+# at this file also added a pod-level `spec.template.spec.securityContext`
+# (`runAsNonRoot`/`seccompProfile`), matching this thesis's own
+# odte-collector/eac Deployments. Applying it to a real Knative Service was
+# rejected outright by Knative's own admission webhook
+# (`validation.webhook.serving.knative.dev`: "must not set the field(s):
+# spec.template.spec.securityContext, ...") -- Knative reserves that field
+# for itself on a Revision template. Removed here; the CONTAINER-level
+# securityContext below (`allowPrivilegeEscalation`/`readOnlyRootFilesystem`/
+# `capabilities`) is a different field Knative does not reject, and stays.
+# microservice-deployment.yaml's pod-level securityContext is unaffected --
+# a plain Deployment has no such webhook.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: airq
+  namespace: ktwin
+  labels:
+    ktwin/twin-interface: airq
+    thesis/execution-mode: serverless
+  annotations:
+    thesis/rq: "RQ2"
+    thesis/hypotheses: "H1,H3,H4"
+spec:
+  template:
+    metadata:
+      annotations:
+        # ADR-0004 item 3: serverless mode is realised by the Knative KPA
+        # (Knative Pod Autoscaler), never HPA/KEDA -- KEDA owns the HPA it
+        # creates elsewhere (microservice mode only), so mixing the two
+        # autoscalers on the same object is never done (ADR-0004 Context:
+        # "KEDA ... owns the HPA it creates (no second HPA on the same
+        # target)").
+        autoscaling.knative.dev/class: "kpa.autoscaling.knative.dev"
+        # docs/design.md D2: cold path -- scale-to-zero when idle (H5
+        # energy saving). The ONLY difference from
+        # serverless-knative-service-warm-path.yaml is this one line.
+        autoscaling.knative.dev/min-scale: "0"
+        autoscaling.knative.dev/max-scale: "10"
+        # Concurrency-based KPA metric (Knative's default); a per-replica
+        # in-flight-request ceiling, not a queue-depth signal -- queue depth
+        # is KEDA's job in microservice mode (ADR-0004).
+        autoscaling.knative.dev/target: "50"
+        autoscaling.knative.dev/metric: "concurrency"
+    spec:
+      # Bounded activation-request timeout so a cold-starting revision does
+      # not hold a caller open indefinitely; ADR-0005 Eq. (2) folds cold
+      # start into o_i, so this is a safety bound, not a metric knob.
+      timeoutSeconds: 30
+      nodeSelector:
+        tier: cloud
+      containers:
+        - name: airq
+          # Placeholder: this thesis's own sample Twin Service build, not a
+          # verified upstream KTWIN image. TODO(VERIFY): replace with the
+          # real image digest once src/twin_services is containerised in P1.
+          image: ghcr.io/OWNER/thesis-twin-services/airq:0.1.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http1
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: TWIN_INTERFACE
+              value: "airq"
+            - name: ODTE_COLLECTOR_URL
+              # ADR-0009: the collector is a Knative Trigger sink, reached
+              # only via the broker -- this env var is for direct heartbeat
+              # calls (Eq. 10), not for routing state-update CloudEvents,
+              # which travel through the Trigger in collector/trigger.yaml.
+              value: "http://odte-collector.ktwin.svc.cluster.local:8080"
+            # Appended by pkg/service/service.go's existing (unchanged)
+            # getTwinInterfaceContainers, from the Broker/EventStoreService
+            # this conformance scenario's fixtures resolve to -- see this
+            # file's header comment.
+            - name: KTWIN_BROKER
+              value: "http://broker-ingress.knative-eventing.svc.cluster.local/ktwin/ktwin"
+            - name: KTWIN_EVENT_STORE
+              value: "https://event-store.ktwin.example.com"
+            - name: KTWIN_GRAPH_URL
+              value: "http://ktwin-graph-store.ktwin.svc.cluster.local/api/v1/twin-graph"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"

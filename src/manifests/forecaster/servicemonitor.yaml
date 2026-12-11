@@ -1,0 +1,23 @@
+# Scrape configuration for the forecaster -- ServiceMonitor, not
+# annotations, for the same reason as collector/servicemonitor.yaml (see
+# src/manifests/README.md "Scrape configuration: ServiceMonitor vs
+# annotations"). Path is /metrics-prom, not /metrics: forecaster/server.py
+# reserves plain /metrics/arrival-rate for KEDA's metrics-api scaler and
+# exposes Prometheus text on /metrics-prom instead
+# (forecaster_predictions_total, forecaster_burst_guard_active,
+# forecaster_last_error, forecaster_predict_seconds).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: forecaster
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: forecaster
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: forecaster
+  endpoints:
+    - port: http
+      path: /metrics-prom
+      interval: 30s

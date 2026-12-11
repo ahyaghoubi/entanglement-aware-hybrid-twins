@@ -1,0 +1,261 @@
+{
+  "$comment": "REGISTERED 07/11/2026. Plan version 5 for campaign 4 (ADR-0038, ADR-0039, ADR-0040), binding from this commit. git_sha_at_registration is the commit holding these criteria unchanged and the code the pilots ran (271bb9f), after the device calibration, the reference stress pilot (gate passed in both runs, no escalation) and the ours-rule functional rehearsal under the budget and on the negative control (07/11/2026), and before the first campaign 4 run; the registration commit only sets these two fields. Designed after campaigns 2 and 3 were read; disclosed in ADR-0038 to ADR-0040 and docs/campaign-4-findings.md. Margins and thresholds are v3/v4's or ADR-0017's; none is new.",
+  "version": 5,
+  "registered_on": "07/11/2026",
+  "git_sha_at_registration": "271bb9f05e030e2270dfa61f4de7cd92a28a7c5b",
+  "resamples": 10000,
+  "notes": "See docs/campaign-4-findings.md and ADR-0040. Campaigns 1 to 4 are never pooled.",
+  "criteria": [
+    {
+      "id": "MC-reference-stressed-v5",
+      "hypothesis": "manipulation_check",
+      "kind": "threshold",
+      "metric": "within_td_share_loaded_stress_weakest_loaded",
+      "direction": "lower_is_better",
+      "treatment": "ktwin-vanilla",
+      "reference": null,
+      "scenarios": [
+        "smart-city-1n-shared-budget"
+      ],
+      "margin": 0.95,
+      "status": "confirmatory",
+      "contrast": "ratio",
+      "rationale": "The scenario must stress the reference: in every valid ktwin-vanilla run, the weakest loaded twin's share of completions within T_d in the stress phase is at most the ODTE target (0.95). If serverless keeps both twins on time under the budget, there is nothing for the hybrid to fix, every criterion that depends on this is not testable, and that is the reported result (ADR-0040 Decision 6.2)."
+    },
+    {
+      "id": "MC-controller-switched-v5",
+      "hypothesis": "manipulation_check",
+      "kind": "threshold",
+      "metric": "eac_switches_to_microservice",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": null,
+      "scenarios": [
+        "smart-city-1n-shared-budget"
+      ],
+      "margin": 1.0,
+      "status": "confirmatory",
+      "contrast": "ratio",
+      "rationale": "As v4: the controller must act under the budget for anything below to be about the controller (ADR-0039: only on observed exhaustion plus a breach)."
+    },
+    {
+      "id": "MC-negative-control-no-switch-v5",
+      "hypothesis": "manipulation_check",
+      "kind": "threshold",
+      "metric": "eac_switches_to_microservice",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": null,
+      "scenarios": [
+        "smart-city-1n-sustained-overload"
+      ],
+      "margin": 0.0,
+      "status": "confirmatory",
+      "contrast": "ratio",
+      "rationale": "Campaign 3's scenario, where serverless coped, is the negative control: the ADR-0039 rule must not switch at all there. A switch here means the rule still acts where it cannot help."
+    },
+    {
+      "id": "H4-weakest-within-td-vs-vanilla-v5",
+      "hypothesis": "H4_odte",
+      "kind": "superiority",
+      "metric": "within_td_share_loaded_stress_weakest_loaded",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-shared-budget"
+      ],
+      "margin": 0.64,
+      "status": "confirmatory",
+      "contrast": "ratio",
+      "depends_on": [
+        "MC-reference-stressed-v5",
+        "MC-controller-switched-v5"
+      ],
+      "rationale": "The central claim under the condition it was built for: with the twins sharing a budget, the hybrid keeps the WEAKEST loaded twin on time more often than serverless KTWIN. The weakest twin, so a hybrid cannot pass by starving the other. Superiority threshold 0.64, v3's H4 vs vanilla. Loaded-interface stress-phase measure (findings item 28) instead of v4's diluted mean."
+    },
+    {
+      "id": "H4-weakest-within-td-vs-tuned-serverless-v5",
+      "hypothesis": "H4_odte",
+      "kind": "superiority",
+      "metric": "within_td_share_loaded_stress_weakest_loaded",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": "serverless-tuned",
+      "scenarios": [
+        "smart-city-1n-shared-budget"
+      ],
+      "margin": 0.64,
+      "status": "confirmatory",
+      "contrast": "ratio",
+      "depends_on": [
+        "MC-reference-stressed-v5",
+        "MC-controller-switched-v5"
+      ],
+      "rationale": "RQ2's decisive test (ADR-0038 Decision 5): switching forms must beat serverless with the same sizing rule and a static warm floor. If it does not, the execution form is not what helped."
+    },
+    {
+      "id": "H1-completion-non-inferiority-v5",
+      "hypothesis": "H1_performance",
+      "kind": "non_inferiority",
+      "metric": "completion_ratio",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-shared-budget"
+      ],
+      "margin": 1.05,
+      "status": "confirmatory",
+      "contrast": "ratio",
+      "depends_on": [
+        "MC-controller-switched-v5"
+      ],
+      "rationale": "H1's registered throughput margin (1.05), unchanged: switching and draining must not lose events."
+    },
+    {
+      "id": "H1-latency-p95-non-inferiority-v5",
+      "hypothesis": "H1_performance",
+      "kind": "non_inferiority",
+      "metric": "e2e_latency_ms_p95",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-shared-budget"
+      ],
+      "margin": 1.5,
+      "status": "confirmatory",
+      "contrast": "ratio",
+      "depends_on": [
+        "MC-reference-stressed-v5",
+        "MC-controller-switched-v5"
+      ],
+      "rationale": "H1's registered latency margin (1.5x, ADR-0017) against the arm that never switches. The analytic model (findings item 38) predicts a fail at rho* = 0.7; registered as confirmatory regardless, so the prediction is tested, not avoided."
+    },
+    {
+      "id": "H1-requested-cpu-non-inferiority-v5",
+      "hypothesis": "H1_performance",
+      "kind": "non_inferiority",
+      "metric": "twin_requested_cpu_core_seconds",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-shared-budget"
+      ],
+      "margin": 1.1,
+      "status": "confirmatory",
+      "contrast": "ratio",
+      "depends_on": [
+        "MC-controller-switched-v5"
+      ],
+      "rationale": "H1's cost clause as ADR-0017 promised it (pod-seconds no worse than KTWIN-vanilla, margin 1.10), measured as requested CPU core-seconds of twin pods (findings item 27). Not collected in campaigns 1 to 3."
+    },
+    {
+      "id": "H5-cpu-per-event-non-inferiority-v5",
+      "hypothesis": "H5_sustainability",
+      "kind": "non_inferiority",
+      "metric": "twin_cpu_seconds_per_event",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-shared-budget"
+      ],
+      "margin": 1.1,
+      "status": "confirmatory",
+      "contrast": "ratio",
+      "depends_on": [
+        "MC-controller-switched-v5"
+      ],
+      "rationale": "Decided on a ratio with v3's twin-CPU margin (1.1) rather than A12, which called a 2% difference 'large' in campaign 3 (findings item 29)."
+    },
+    {
+      "id": "NC-within-td-non-inferiority-v5",
+      "hypothesis": "H4_odte",
+      "kind": "non_inferiority",
+      "metric": "within_td_share_loaded_stress",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-sustained-overload"
+      ],
+      "margin": 1.02,
+      "status": "confirmatory",
+      "contrast": "ratio",
+      "depends_on": [
+        "MC-negative-control-no-switch-v5"
+      ],
+      "rationale": "Where serverless copes, the hybrid must cost nothing on timeliness: v4's 0.02 H4 margin, as a ratio (vanilla / ours-rule at most 1.02)."
+    },
+    {
+      "id": "NC-latency-p95-non-inferiority-v5",
+      "hypothesis": "H1_performance",
+      "kind": "non_inferiority",
+      "metric": "e2e_latency_ms_p95",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-sustained-overload"
+      ],
+      "margin": 1.5,
+      "status": "confirmatory",
+      "contrast": "ratio",
+      "depends_on": [
+        "MC-negative-control-no-switch-v5"
+      ],
+      "rationale": "Campaign 3 failed this at 8.56x because the old rule switched; with no switch the hybrid is serverless KTWIN plus a controller, and the 1.5x margin should hold."
+    },
+    {
+      "id": "X-weakest-within-td-vs-always-on-v5",
+      "hypothesis": "H4_odte",
+      "kind": "non_inferiority",
+      "metric": "within_td_share_loaded_stress_weakest_loaded",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": "all-microservice",
+      "scenarios": [
+        "smart-city-1n-shared-budget"
+      ],
+      "margin": 1.02,
+      "status": "exploratory",
+      "contrast": "ratio",
+      "rationale": "Exploratory: against the always-on form sized by the same rule."
+    },
+    {
+      "id": "X-pod-starts-vs-vanilla-v5",
+      "hypothesis": "H5_sustainability",
+      "kind": "superiority",
+      "metric": "pod_starts",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-shared-budget"
+      ],
+      "margin": 0.56,
+      "status": "exploratory",
+      "contrast": "ratio",
+      "rationale": "Exploratory: churn (findings item 62), where a long-running form can genuinely win."
+    },
+    {
+      "id": "X-joules-per-event-vs-vanilla-v5",
+      "hypothesis": "H5_sustainability",
+      "kind": "non_inferiority",
+      "metric": "joules_per_event",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-shared-budget"
+      ],
+      "margin": 1.1,
+      "status": "exploratory",
+      "contrast": "ratio",
+      "rationale": "Exploratory: whole-host energy, low power at sub-core differences."
+    }
+  ]
+}

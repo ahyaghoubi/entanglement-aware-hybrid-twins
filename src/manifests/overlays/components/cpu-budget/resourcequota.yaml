@@ -1,0 +1,51 @@
+# OPTIONAL component: the campaign 4 capped-CPU scenario's shared budget for
+# the twin services (ADR-0040 Decision 1; campaign-4-findings item 21). NOT
+# part of any arm's kustomization and never applied by default.
+#
+# apply.sh renders it when asked, identically for every arm:
+#
+#   apply.sh <arm> --cpu-budget 2          # or KTWIN_CPU_BUDGET=2 apply.sh <arm>
+#
+# substituting ${REQUESTS_CPU} with the given Kubernetes CPU quantity ("2",
+# "1500m"). Without the flag apply.sh DELETES this quota, so a capped run can
+# never leak its budget into the next, uncapped one.
+#
+# SCOPED TO TWIN PODS (07/11/2026, ADR-0040 Decision 1). The scopeSelector
+# makes the quota count, and constrain, only pods whose priorityClassName is
+# `ktwin-twin`: every Twin Interface's pods in both forms in the campaign-4
+# overlay profile (spec.service.priorityClassName, operator patch 0010). The
+# platform in the namespace (broker, dispatchers, Scylla, Redis, graph store,
+# collector, event store, EAC) has no such class and stays outside the
+# budget, identically in every arm. requests.cpu only.
+#
+# Preconditions (not checked here; the cluster side is
+# src/manifests/platform/campaign4/):
+# - the PriorityClass `ktwin-twin` exists and Knative's
+#   kubernetes.podspec-priorityclassname feature flag is enabled, and the
+#   running operator carries patch 0010, or the twins carry no class and the
+#   quota counts nothing;
+# - with requests.cpu quota'd, the API server rejects a pod in the class that
+#   has a container with no CPU request. The serverless form's queue-proxy has
+#   Knative's default request (25m), but the twin container of an interface
+#   without spec.service.resources has none: the four unloaded interfaces in
+#   the campaign-4 profile carry no resources today, so their pods would be
+#   rejected under this quota. Give them requests before enabling it;
+# - a cutover's dual-run needs spare quota for the target form's floor
+#   (ADR-0039 reversal trigger 3; ADR-0040 Decision 4's spare pod).
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: ktwin-campaign-cpu-budget
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/part-of: ktwin-thesis
+    thesis/component: cpu-budget
+spec:
+  hard:
+    requests.cpu: "${REQUESTS_CPU}"
+  scopeSelector:
+    matchExpressions:
+      - scopeName: PriorityClass
+        operator: In
+        values:
+          - ktwin-twin

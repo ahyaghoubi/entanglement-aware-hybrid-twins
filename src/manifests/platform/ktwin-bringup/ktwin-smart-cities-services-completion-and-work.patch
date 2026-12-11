@@ -1,0 +1,432 @@
+diff --git a/golang/pkg/ktwin/common.go b/golang/pkg/ktwin/common.go
+index 55fd310..fb4d533 100644
+--- a/golang/pkg/ktwin/common.go
++++ b/golang/pkg/ktwin/common.go
+@@ -133,6 +133,13 @@ type TwinEvent struct {
+ 
+ 	// The Source of the CloudEvent
+ 	TwinInstance string
++
++	// Handled is set by kevent.HandleEvent when this service's own interface
++	// matched and its handler ran (thesis instrument, ADR-0029). The operator
++	// also routes related interfaces' events into a service's queue for
++	// aggregation (e.g. streetlight events to city-pole); those are skipped
++	// with a nil error and must not be announced as completions.
++	Handled bool
+ }
+ 
+ func NewTwinEvent() *TwinEvent {
+diff --git a/golang/pkg/ktwin/kevent/event.go b/golang/pkg/ktwin/kevent/event.go
+index c3e4407..1a20bc9 100644
+--- a/golang/pkg/ktwin/kevent/event.go
++++ b/golang/pkg/ktwin/kevent/event.go
+@@ -45,6 +45,7 @@ func HandleEvent(twinEvent *ktwin.TwinEvent, twinInterface string, callback func
+ 			logger.Info(fmt.Sprintf("Handling Event TwinInstance: %s - Event TwinInterface: %s", twinEvent.TwinInstance, twinEvent.TwinInterface))
+ 		}
+ 
++		twinEvent.Handled = true
+ 		return callback(twinEvent)
+ 	}
+ 
+diff --git a/golang/pkg/server/server.go b/golang/pkg/server/server.go
+index c457198..9dee4e0 100644
+--- a/golang/pkg/server/server.go
++++ b/golang/pkg/server/server.go
+@@ -1,15 +1,110 @@
+ package server
+ 
+ import (
++	"bytes"
++	"encoding/json"
++	"fmt"
+ 	"net/http"
++	"os"
++	"strconv"
++	"time"
+ 
+ 	"github.com/Open-Digital-Twin/ktwin-smart-cities-services/pkg/ktwin"
+ 	"github.com/Open-Digital-Twin/ktwin-smart-cities-services/pkg/ktwin/kevent"
+ 	"github.com/Open-Digital-Twin/ktwin-smart-cities-services/pkg/logger"
++	"github.com/Open-Digital-Twin/ktwin-smart-cities-services/pkg/uuid"
+ )
+ 
+ type HandlerEventFunc func(*ktwin.TwinEvent) error
+ 
++// Thesis instrument (ktwin-entanglement-aware, campaign 2; ADR-0029).
++//
++// Campaign 1's ODTE collector subscribed to the raw ktwin.real.* events in
++// parallel with the twin services, so nothing a twin did could reach the
++// metric. A twin now announces each real event it has finished with a
++// ktwin.completion.<interface> event, carrying the producer's time and the
++// completion time at millisecond precision, and the collector measures
++// completion minus production. The completion time is taken when the
++// handler returns, so the completion event's own delivery delay is not
++// part of the measurement.
++const CompletionEventType = "ktwin.completion.%s"
++
++var completionClient = &http.Client{Timeout: 5 * time.Second}
++
++// WorkMillis is the synthetic per-event work: the event's "work_ms" field if
++// it carries one, else the WORK_MS environment variable, else none. The
++// native services cost about a millisecond of CPU per event, so on one
++// machine the shared store saturates before any twin does; a known per-event
++// cost is what lets capacity, and so the arms, differ (ADR-0029). Carried in
++// the payload so a scenario can change it mid-run without redeploying.
++func WorkMillis(ev *ktwin.TwinEvent) float64 {
++	var body struct {
++		WorkMs *float64 `json:"work_ms"`
++	}
++	if ev.CloudEvent != nil && json.Unmarshal(ev.CloudEvent.Data(), &body) == nil && body.WorkMs != nil && *body.WorkMs >= 0 {
++		return *body.WorkMs
++	}
++	if v, err := strconv.ParseFloat(os.Getenv("WORK_MS"), 64); err == nil && v >= 0 {
++		return v
++	}
++	return 0
++}
++
++// ProducedTime is the device's own timestamp from the payload when it has
++// one (the Smart City publisher writes microseconds), else the CloudEvent
++// time, which the mqtt-dispatcher truncates to the whole second.
++func ProducedTime(ev *ktwin.TwinEvent) time.Time {
++	var body struct {
++		Timestamp string `json:"timestamp"`
++	}
++	if json.Unmarshal(ev.CloudEvent.Data(), &body) == nil && body.Timestamp != "" {
++		if t, err := time.Parse(time.RFC3339Nano, body.Timestamp); err == nil {
++			return t
++		}
++	}
++	return ev.CloudEvent.Time()
++}
++
++// CompletionRequest builds the completion CloudEvent (binary mode, extension
++// attributes as ce- headers, which the upstream client does not send).
++func CompletionRequest(url string, ev *ktwin.TwinEvent, produced, started, completed time.Time) (*http.Request, error) {
++	req, err := http.NewRequest("POST", url, bytes.NewBufferString("{}"))
++	if err != nil {
++		return nil, err
++	}
++	req.Header.Set("Content-Type", "application/json")
++	req.Header.Set("ce-specversion", "1.0")
++	req.Header.Set("ce-id", uuid.Uuid())
++	req.Header.Set("ce-type", fmt.Sprintf(CompletionEventType, ev.TwinInterface))
++	req.Header.Set("ce-source", ev.TwinInstance)
++	req.Header.Set("ce-time", completed.UTC().Format(time.RFC3339Nano))
++	req.Header.Set("ce-producedtime", produced.UTC().Format(time.RFC3339Nano))
++	req.Header.Set("ce-completedtime", completed.UTC().Format(time.RFC3339Nano))
++	req.Header.Set("ce-execmillis", strconv.FormatFloat(float64(completed.Sub(started).Microseconds())/1000.0, 'f', 3, 64))
++	req.Header.Set("ce-originalid", ev.CloudEvent.ID())
++	return req, nil
++}
++
++func emitCompletion(ev *ktwin.TwinEvent, produced, started, completed time.Time) error {
++	url := ktwin.GetBrokerURL()
++	if url == "" || os.Getenv("ENV") == "local" {
++		return nil
++	}
++	req, err := CompletionRequest(url, ev, produced, started, completed)
++	if err != nil {
++		return err
++	}
++	resp, err := completionClient.Do(req)
++	if err != nil {
++		return err
++	}
++	defer resp.Body.Close()
++	if resp.StatusCode != http.StatusAccepted && resp.StatusCode != http.StatusOK {
++		return fmt.Errorf("completion event rejected: status %d", resp.StatusCode)
++	}
++	return nil
++}
++
+ func StartServer(handleFuncTwin HandlerEventFunc) {
+ 	handleFunc := func(w http.ResponseWriter, r *http.Request) {
+ 		logger := logger.NewLogger()
+@@ -21,17 +116,55 @@ func StartServer(handleFuncTwin HandlerEventFunc) {
+ 			return
+ 		}
+ 
++		started := time.Now()
++		// Read before the handler: handlers rewrite the payload (the
++		// streetlight service calls SetData), which would lose the device's
++		// timestamp and fall back to the second-truncated CloudEvent time,
++		// and the work_ms field with it.
++		produced := ProducedTime(twinEvent)
++		work := time.Duration(WorkMillis(twinEvent) * float64(time.Millisecond))
++
+ 		if err := handleFuncTwin(twinEvent); err != nil {
+ 			logger.Error("Error processing cloud event request", err)
+ 			w.WriteHeader(http.StatusInternalServerError)
+ 			w.Write([]byte("Error processing cloud event request"))
+ 			return
+ 		}
++
++		// The synthetic work is the cost of handling an event as the
++		// service's own, so a related interface's event routed here for
++		// aggregation and skipped costs nothing. FOUND 05/10/2026 in the
++		// capacity pilot: with the work spun before the handler, every
++		// parking spot event cost work_ms again in offstreetparking, whose
++		// queue then backed up at 90/s in every arm.
++		if twinEvent.Handled {
++			Spin(work)
++		}
++
++		// Only an event this service handled as its own: a related interface's
++		// event routed here for aggregation is skipped with a nil error.
++		if twinEvent.EventType == ktwin.RealEvent && twinEvent.Handled {
++			completed := time.Now()
++			go func() {
++				if err := emitCompletion(twinEvent, produced, started, completed); err != nil {
++					logger.Error("Error publishing completion event", err)
++				}
++			}()
++		}
+ 	}
+ 
+ 	http.HandleFunc("/", handleFunc)
+ 
++	// One request per connection. The microservice form is reached through a
++	// ClusterIP, which kube-proxy balances per connection, and the dispatcher
++	// keeps its connections alive, so pods added by a scale-out would receive
++	// little until old connections closed; Knative balances per request
++	// (ADR-0032). The same code runs in both forms, so the cost of a
++	// connection per event is the same in every arm.
++	srv := &http.Server{Addr: ":8080"}
++	srv.SetKeepAlivesEnabled(false)
++
+ 	logger := logger.NewLogger()
+ 	logger.Info("Starting up server...")
+-	logger.Fatal("Server error", http.ListenAndServe(":8080", nil))
++	logger.Fatal("Server error", srv.ListenAndServe())
+ }
+diff --git a/golang/pkg/server/server_test.go b/golang/pkg/server/server_test.go
+new file mode 100644
+index 0000000..818fbb1
+--- /dev/null
++++ b/golang/pkg/server/server_test.go
+@@ -0,0 +1,113 @@
++package server
++
++import (
++	"testing"
++	"time"
++
++	"github.com/Open-Digital-Twin/ktwin-smart-cities-services/pkg/ktwin"
++	"github.com/Open-Digital-Twin/ktwin-smart-cities-services/pkg/ktwin/kevent"
++	cloudevents "github.com/cloudevents/sdk-go/v2"
++)
++
++func twinEvent(t *testing.T, data string, ceTime time.Time) *ktwin.TwinEvent {
++	t.Helper()
++	ce := cloudevents.NewEvent()
++	ce.SetID("orig-1")
++	ce.SetType("ktwin.real.ngsi-ld-city-parkingspot")
++	ce.SetSource("ngsi-ld-city-parkingspot-001")
++	ce.SetTime(ceTime)
++	if err := ce.SetData(cloudevents.ApplicationJSON, []byte(data)); err != nil {
++		t.Fatal(err)
++	}
++	return &ktwin.TwinEvent{
++		CloudEvent: &ce, EventType: ktwin.RealEvent,
++		TwinInterface: "ngsi-ld-city-parkingspot", TwinInstance: "ngsi-ld-city-parkingspot-001",
++	}
++}
++
++func TestWorkMillisPrefersThePayloadThenTheEnvironment(t *testing.T) {
++	t.Setenv("WORK_MS", "7")
++	if got := WorkMillis(twinEvent(t, `{"work_ms": 12.5}`, time.Now())); got != 12.5 {
++		t.Fatalf("payload work_ms: got %v", got)
++	}
++	if got := WorkMillis(twinEvent(t, `{"status": "free"}`, time.Now())); got != 7 {
++		t.Fatalf("WORK_MS fallback: got %v", got)
++	}
++	t.Setenv("WORK_MS", "")
++	if got := WorkMillis(twinEvent(t, `{"work_ms": -3}`, time.Now())); got != 0 {
++		t.Fatalf("negative work must be refused: got %v", got)
++	}
++}
++
++func TestSpinBurnsAtLeastTheRequestedTime(t *testing.T) {
++	start := time.Now()
++	Spin(20 * time.Millisecond)
++	if elapsed := time.Since(start); elapsed < 20*time.Millisecond {
++		t.Fatalf("spun only %v", elapsed)
++	}
++}
++
++func TestProducedTimeUsesTheDeviceTimestampToTheMicrosecond(t *testing.T) {
++	truncated := time.Date(2026, 10, 4, 12, 0, 0, 0, time.UTC)
++	ev := twinEvent(t, `{"timestamp": "2026-10-04T12:00:00.734512Z"}`, truncated)
++	if got := ProducedTime(ev); got.Nanosecond() != 734512000 {
++		t.Fatalf("device timestamp not used: %v", got)
++	}
++	if got := ProducedTime(twinEvent(t, `{"status": "free"}`, truncated)); !got.Equal(truncated) {
++		t.Fatalf("CloudEvent time fallback: %v", got)
++	}
++}
++
++func TestCompletionRequestCarriesBothTimesAndTheInterface(t *testing.T) {
++	ev := twinEvent(t, `{}`, time.Now())
++	produced := time.Date(2026, 10, 4, 12, 0, 0, 100_000_000, time.UTC)
++	started := produced.Add(40 * time.Millisecond)
++	completed := started.Add(15500 * time.Microsecond)
++	req, err := CompletionRequest("http://broker", ev, produced, started, completed)
++	if err != nil {
++		t.Fatal(err)
++	}
++	want := map[string]string{
++		"ce-type":          "ktwin.completion.ngsi-ld-city-parkingspot",
++		"ce-source":        "ngsi-ld-city-parkingspot-001",
++		"ce-producedtime":  "2026-10-04T12:00:00.1Z",
++		"ce-completedtime": "2026-10-04T12:00:00.1555Z",
++		"ce-execmillis":    "15.500",
++		"ce-originalid":    "orig-1",
++	}
++	for header, value := range want {
++		if got := req.Header.Get(header); got != value {
++			t.Errorf("%s: got %q, want %q", header, got, value)
++		}
++	}
++}
++
++func TestOnlyAnEventTheServiceHandledAsItsOwnIsMarkedHandled(t *testing.T) {
++	own := twinEvent(t, `{}`, time.Now())
++	if err := kevent.HandleEvent(own, "ngsi-ld-city-parkingspot", func(*ktwin.TwinEvent) error { return nil }); err != nil {
++		t.Fatal(err)
++	}
++	if !own.Handled {
++		t.Fatal("an event of the service's own interface must be marked handled")
++	}
++	// The operator routes related interfaces' events into a service's queue
++	// for aggregation; the service skips them with a nil error (campaign 2
++	// smoke test, 05/10/2026: every streetlight event completed twice, once
++	// from the streetlight service and once from city-pole).
++	related := twinEvent(t, `{}`, time.Now())
++	if err := kevent.HandleEvent(related, "city-pole", func(*ktwin.TwinEvent) error { return nil }); err != nil {
++		t.Fatal(err)
++	}
++	if related.Handled {
++		t.Fatal("a skipped event must not be marked handled")
++	}
++}
++
++func TestProducedTimeSurvivesAHandlerThatRewritesThePayload(t *testing.T) {
++	ev := twinEvent(t, `{"timestamp": "2026-10-04T12:00:00.734512Z"}`, time.Date(2026, 10, 4, 12, 0, 0, 0, time.UTC))
++	produced := ProducedTime(ev)
++	_ = ev.SetData(map[string]string{"powerState": "on"}) // what the streetlight handler does
++	if produced.Nanosecond() != 734512000 {
++		t.Fatalf("produced time must be read before the handler: %v", produced)
++	}
++}
+diff --git a/golang/pkg/server/spin_linux.go b/golang/pkg/server/spin_linux.go
+new file mode 100644
+index 0000000..d4e13be
+--- /dev/null
++++ b/golang/pkg/server/spin_linux.go
+@@ -0,0 +1,41 @@
++//go:build linux
++
++package server
++
++import (
++	"runtime"
++	"syscall"
++	"time"
++	"unsafe"
++)
++
++// clockThreadCPUTimeID is CLOCK_THREAD_CPUTIME_ID from <linux/time.h>.
++const clockThreadCPUTimeID = 3
++
++func threadCPUTime() time.Duration {
++	var ts syscall.Timespec
++	syscall.RawSyscall(syscall.SYS_CLOCK_GETTIME, clockThreadCPUTimeID, uintptr(unsafe.Pointer(&ts)), 0)
++	return time.Duration(ts.Nano())
++}
++
++// Spin burns d of this thread's CPU time: work that needs CPU, not a sleep
++// that needs none.
++//
++// FOUND 05/10/2026 in the capacity pilot (ADR-0032): spinning on wall-clock
++// time made the cost of an event depend on load. Under a CPU limit, wall
++// time keeps passing while the pod is throttled, and concurrent requests
++// share the CPU while each one's wall clock runs, so one 250m replica at
++// parallelism 100 completed 60 events/s at about 4 ms of CPU each instead of
++// about 15/s at 15 ms. Counting the thread's own CPU time makes the cost of
++// an event a constant, whatever the concurrency or throttling. The goroutine
++// is locked to its thread so the clock it reads is its own.
++func Spin(d time.Duration) {
++	if d <= 0 {
++		return
++	}
++	runtime.LockOSThread()
++	defer runtime.UnlockOSThread()
++	start := threadCPUTime()
++	for threadCPUTime()-start < d {
++	}
++}
+diff --git a/golang/pkg/server/spin_linux_test.go b/golang/pkg/server/spin_linux_test.go
+new file mode 100644
+index 0000000..b9f2d01
+--- /dev/null
++++ b/golang/pkg/server/spin_linux_test.go
+@@ -0,0 +1,37 @@
++//go:build linux
++
++package server
++
++import (
++	"runtime"
++	"sync"
++	"testing"
++	"time"
++)
++
++func TestSpinCostsTheSameCPUWhateverTheConcurrency(t *testing.T) {
++	// One processor shared by four concurrent spins: a wall-clock spin
++	// lets all four finish in about 20 ms having burnt 5 ms each, a CPU
++	// spin needs about 80 ms, since each burns its own 20 ms.
++	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
++	start := time.Now()
++	var wg sync.WaitGroup
++	for i := 0; i < 4; i++ {
++		wg.Add(1)
++		go func() { defer wg.Done(); Spin(20 * time.Millisecond) }()
++	}
++	wg.Wait()
++	if elapsed := time.Since(start); elapsed < 75*time.Millisecond {
++		t.Fatalf("four 20 ms spins on one processor took only %v", elapsed)
++	}
++}
++
++func TestSpinBurnsThreadCPUTime(t *testing.T) {
++	runtime.LockOSThread()
++	defer runtime.UnlockOSThread()
++	before := threadCPUTime()
++	Spin(20 * time.Millisecond)
++	if burnt := threadCPUTime() - before; burnt < 20*time.Millisecond {
++		t.Fatalf("burnt only %v of CPU", burnt)
++	}
++}
+diff --git a/golang/pkg/server/spin_other.go b/golang/pkg/server/spin_other.go
+new file mode 100644
+index 0000000..5c932b6
+--- /dev/null
++++ b/golang/pkg/server/spin_other.go
+@@ -0,0 +1,15 @@
++//go:build !linux
++
++package server
++
++import "time"
++
++// Spin on a platform without a per-thread CPU clock in the syscall package
++// falls back to wall-clock time, which under load costs less CPU than d (see
++// spin_linux.go). Only for building and unit tests on a development machine;
++// the twin images and every measured run are Linux.
++func Spin(d time.Duration) {
++	start := time.Now()
++	for time.Since(start) < d {
++	}
++}

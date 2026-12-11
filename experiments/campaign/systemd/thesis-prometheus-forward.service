@@ -1,0 +1,19 @@
+# The harness reads Prometheus through this forward (collection-config.json:
+# http://127.0.0.1:19090). Persistent, unlike the earlier transient unit, so it
+# survives a reboot; if it were missing, every Prometheus-sourced metric of
+# every run would be unavailable. It carries no load, so it runs outside
+# generator.slice.
+[Unit]
+Description=Port-forward Prometheus to 127.0.0.1:19090 for the harness
+After=docker.service network-online.target
+Wants=docker.service
+
+[Service]
+Environment=HOME=/root
+ExecStart=/usr/local/bin/kubectl --kubeconfig /home/softwarelab/.kube/config --context k3d-ktwin-thesis -n ktwin port-forward svc/prometheus-operated 19090:9090
+Restart=always
+RestartSec=5
+AllowedCPUs=0-3
+
+[Install]
+WantedBy=multi-user.target

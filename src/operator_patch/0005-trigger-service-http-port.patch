@@ -1,0 +1,120 @@
+diff --git a/internal/controller/dtd/testdata/golden/microservice-service.yaml b/internal/controller/dtd/testdata/golden/microservice-service.yaml
+index bbd55ff..7fd2abd 100644
+--- a/internal/controller/dtd/testdata/golden/microservice-service.yaml
++++ b/internal/controller/dtd/testdata/golden/microservice-service.yaml
+@@ -16,6 +16,9 @@
+ # subscriber Ref follows this same name in microservice mode
+ # (pkg/event.go::GetTwinInterfaceTrigger); the Deployment keeps the bare
+ # name, since only a plain v1/Service collides with Knative's placeholder.
++# Knative resolves a plain Service subscriber to a bare hostname. The
++# RabbitMQ dispatcher dials port 80, so this Service also exposes 80 and
++# forwards it to the application's declared port 8080.
+ apiVersion: v1
+ kind: Service
+ metadata:
+@@ -31,3 +34,6 @@ spec:
+     - name: http
+       port: 8080
+       targetPort: 8080
++    - name: trigger-http
++      port: 80
++      targetPort: 8080
+diff --git a/internal/controller/dtd/twininterface_drain_test.go b/internal/controller/dtd/twininterface_drain_test.go
+index 4d6b616..fa9d41e 100644
+--- a/internal/controller/dtd/twininterface_drain_test.go
++++ b/internal/controller/dtd/twininterface_drain_test.go
+@@ -47,6 +47,7 @@ import (
+ 	corev1 "k8s.io/api/core/v1"
+ 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+ 	"k8s.io/apimachinery/pkg/types"
++	"k8s.io/apimachinery/pkg/util/intstr"
+ 	"k8s.io/client-go/kubernetes/scheme"
+ 	"knative.dev/pkg/apis"
+ 	duckv1 "knative.dev/pkg/apis/duck/v1"
+@@ -172,6 +173,9 @@ var _ = Describe("TwinInterface blue/green drain (src/operator_patch/README.md S
+ 		By("the microservice Service exists under its renamed identity, not the bare name -- guards the CreateOrUpdate identity bug FOUND AND FIXED 11/09/2026: GetMicroserviceService renamed this object, but renderMicroservice's CreateOrUpdate call kept constructing its identity object with the bare name, so it silently kept creating/updating a Service under the bare name regardless of what the render function computed, reintroducing the exact collision with Knative's placeholder Service the rename was meant to avoid -- envtest never caught it, since nothing here previously asserted the microservice Service's own name")
+ 		newService := &corev1.Service{}
+ 		Expect(k8sClient.Get(ctx, types.NamespacedName{Name: twinservice.MicroserviceServiceName(name), Namespace: testNamespace}, newService)).To(Succeed())
++		Expect(newService.Spec.Ports).To(ContainElement(corev1.ServicePort{
++			Name: "trigger-http", Port: 80, TargetPort: intstr.FromInt(8080), Protocol: corev1.ProtocolTCP,
++		}))
+ 	})
+ 
+ 	It("defaults the grace period to dtdv0.DefaultDrainGracePeriodSeconds when unset", func() {
+diff --git a/internal/controller/dtd/twininterface_rendering_test.go b/internal/controller/dtd/twininterface_rendering_test.go
+index c2f5508..a0b871a 100644
+--- a/internal/controller/dtd/twininterface_rendering_test.go
++++ b/internal/controller/dtd/twininterface_rendering_test.go
+@@ -329,6 +329,24 @@ var _ = Describe("TwinInterface workload rendering (src/operator_patch/README.md
+ 		Expect(actual).To(Equal(golden))
+ 	})
+ 
++	It("routes a port-80 subscriber to HTTP when metrics is the first container port", func() {
++		ti := twinInterfaceFixture("airq-multiport", func(ti *dtdv0.TwinInterface) {
++			ti.Spec.ExecutionMode = dtdv0.ExecutionModeMicroservice
++			ti.Spec.Service.Template.Spec.Containers[0].Ports = []corev1.ContainerPort{
++				{Name: "metrics", ContainerPort: 9090},
++				{Name: "http", ContainerPort: 8080},
++			}
++		})
++		rendered := svc.GetMicroserviceService(twinservice.TwinServiceParameters{
++			TwinInterface: ti,
++			Broker: renderTestBroker(),
++			EventStoreService: renderTestEventStoreService(),
++		})
++		Expect(rendered.Spec.Ports).To(ContainElement(corev1.ServicePort{
++			Name: "trigger-http", Port: 80, TargetPort: intstr.FromInt(8080),
++		}))
++	})
++
+ 	It("renders a microservice Deployment/Service/ScaledObject matching the microservice-*.yaml golden files", func() {
+ 		name := "airq-micro"
+ 		ti := twinInterfaceFixture(name, func(ti *dtdv0.TwinInterface) {
+diff --git a/pkg/service/service.go b/pkg/service/service.go
+index 8f54ddf..a144d9a 100644
+--- a/pkg/service/service.go
++++ b/pkg/service/service.go
+@@ -3,6 +3,7 @@ package service
+ import (
+ 	"reflect"
+ 	"strconv"
++	"strings"
+ 
+ 	appsv1 "k8s.io/api/apps/v1"
+ 	corev1 "k8s.io/api/core/v1"
+@@ -466,6 +467,35 @@ func (t *twinService) GetMicroserviceService(twinServiceParameters TwinServicePa
+ 				TargetPort: intstr.FromInt(int(containerPort.ContainerPort)),
+ 			})
+ 		}
++		// A Knative Trigger subscriber ref resolves this plain Service to
++		// a hostname without a port. Prefer the declared HTTP port over a
++		// leading metrics port when routing the dispatcher's port-80 request.
++		if len(containers[0].Ports) > 0 {
++			hasHTTPPort := false
++			subscriberPort := containers[0].Ports[0].ContainerPort
++			for _, port := range containers[0].Ports {
++				if strings.EqualFold(port.Name, "http") {
++					subscriberPort = port.ContainerPort
++					break
++				}
++				if port.ContainerPort == 8080 {
++					subscriberPort = port.ContainerPort
++				}
++			}
++			for _, port := range ports {
++				if port.Port == 80 {
++					hasHTTPPort = true
++					break
++				}
++			}
++			if !hasHTTPPort {
++				ports = append(ports, corev1.ServicePort{
++					Name:       "trigger-http",
++					Port:       80,
++					TargetPort: intstr.FromInt(int(subscriberPort)),
++				})
++			}
++		}
+ 	}
+ 
+ 	return &corev1.Service{

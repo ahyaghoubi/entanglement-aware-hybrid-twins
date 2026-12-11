@@ -1,0 +1,204 @@
+diff --git a/internal/controller/dtd/twininterface_render.go b/internal/controller/dtd/twininterface_render.go
+index bb33349..bff7a9b 100644
+--- a/internal/controller/dtd/twininterface_render.go
++++ b/internal/controller/dtd/twininterface_render.go
+@@ -62,6 +62,29 @@ func formatReplicaBounds(minReplicas, maxReplicas *int32) string {
+ 	return format(minReplicas) + "/" + format(maxReplicas)
+ }
+ 
++// cutoverReplicaFloor raises a ScaledObject's floor to at least one replica
++// for the duration of a switch into microservice mode.
++//
++// FOUND AND FIXED 27/09/2026 (thesis repo ADR-0026): cutover waits for the
++// new Deployment to have a ready replica, but a policy whose floor is 0 lets
++// KEDA hold that Deployment at zero while its queue is idle -- and the queue
++// is idle whenever a switch is requested between runs, before any load
++// starts. The switch then waited forever (the keda-reactive-strongest arm,
++// smoke campaign on the measurement machine). The floor is lifted only while
++// switching: once cutover completes, the next reconcile renders the policy's
++// own bounds again (they differ from the recorded last-rendered bounds, so
++// they are re-asserted), and KEDA is free to scale to zero from then on.
++func cutoverReplicaFloor(minReplicas, maxReplicas *int32) (*int32, *int32) {
++	floor := int32(1)
++	if minReplicas == nil || *minReplicas < floor {
++		minReplicas = &floor
++	}
++	if maxReplicas != nil && *maxReplicas < *minReplicas {
++		maxReplicas = minReplicas
++	}
++	return minReplicas, maxReplicas
++}
++
+ // renderWorkload dispatches on Spec.ExecutionMode (src/operator_patch/README.md
+ // Sec 2) and, once the target form is rendered, drives the full blue/green
+ // swap (Sec 3) when a real mode switch is in progress: standing up the
+@@ -296,7 +319,24 @@ func (r *TwinInterfaceReconciler) renderMicroservice(ctx context.Context, params
+ 	deployment := &appsv1.Deployment{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns}}
+ 	if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, deployment, func() error {
+ 		deployment.Labels = desiredDeployment.Labels
+-		deployment.Annotations = desiredDeployment.Annotations
++		// FOUND AND FIXED 27/09/2026: this used to replace the whole map
++		// (`deployment.Annotations = desiredDeployment.Annotations`), which
++		// removed the `deployment.kubernetes.io/revision` annotation that
++		// Kubernetes' own deployment controller keeps on every Deployment.
++		// The controller put it back, the API server counts an annotation
++		// change as a new generation, and since this controller Owns() the
++		// Deployment, that write triggered the next reconcile, which removed
++		// it again: a reconcile about once a second for every microservice
++		// Deployment, for as long as it existed (19,000 generations on one
++		// Deployment overnight on the measurement machine), spending the
++		// SUT's own CPU and API-server time in every microservice arm. Only
++		// the keys this operator renders are written; anyone else's survive.
++		if deployment.Annotations == nil {
++			deployment.Annotations = map[string]string{}
++		}
++		for key, value := range desiredDeployment.Annotations {
++			deployment.Annotations[key] = value
++		}
+ 		deployment.OwnerReferences = desiredDeployment.OwnerReferences
+ 		deployment.Spec.Selector = desiredDeployment.Spec.Selector
+ 		deployment.Spec.Template = desiredDeployment.Spec.Template
+@@ -347,6 +387,11 @@ func (r *TwinInterfaceReconciler) renderMicroservice(ctx context.Context, params
+ 	}
+ 
+ 	desiredScaledObject := r.TwinService.GetMicroserviceScaledObject(params)
++	// A switch INTO microservice is in progress: the serverless form is still
++	// the one serving, and cutover waits for readyReplicas >= 1 below. See
++	// cutoverReplicaFloor for why the floor is raised until then.
++	observed := twinInterface.Status.ObservedExecutionMode
++	switchingIn := observed != "" && observed != dtdv0.ExecutionModeMicroservice
+ 	scaledObject := &twinservice.ScaledObject{ObjectMeta: metav1.ObjectMeta{Name: desiredScaledObject.Name, Namespace: ns}}
+ 	if _, err := controllerutil.CreateOrUpdate(ctx, r.Client, scaledObject, func() error {
+ 		// Read before anything overwrites it: CreateOrUpdate hands this
+@@ -390,10 +435,16 @@ func (r *TwinInterfaceReconciler) renderMicroservice(ctx context.Context, params
+ 		// handled by comparing against the *last rendered* bounds
+ 		// recorded in an annotation, so an operator-side change wins and
+ 		// an EAC-side change is preserved.
+-		desiredBounds := formatReplicaBounds(desiredScaledObject.Spec.MinReplicaCount, desiredScaledObject.Spec.MaxReplicaCount)
++		desiredMin, desiredMax := desiredScaledObject.Spec.MinReplicaCount, desiredScaledObject.Spec.MaxReplicaCount
++		if switchingIn {
++			desiredMin, desiredMax = cutoverReplicaFloor(desiredMin, desiredMax)
++		}
++		desiredBounds := formatReplicaBounds(desiredMin, desiredMax)
+ 		preserveEACBounds := exists && lastRendered == desiredBounds
+ 
+ 		scaledObject.Spec = desiredScaledObject.Spec
++		scaledObject.Spec.MinReplicaCount = desiredMin
++		scaledObject.Spec.MaxReplicaCount = desiredMax
+ 		if preserveEACBounds && existingMin != nil && existingMax != nil {
+ 			scaledObject.Spec.MinReplicaCount = existingMin
+ 			scaledObject.Spec.MaxReplicaCount = existingMax
+diff --git a/internal/controller/dtd/twininterface_replicabounds_test.go b/internal/controller/dtd/twininterface_replicabounds_test.go
+index ef2bf87..dbc20f9 100644
+--- a/internal/controller/dtd/twininterface_replicabounds_test.go
++++ b/internal/controller/dtd/twininterface_replicabounds_test.go
+@@ -41,6 +41,7 @@ import (
+ 	. "github.com/onsi/ginkgo/v2"
+ 	. "github.com/onsi/gomega"
+ 
++	appsv1 "k8s.io/api/apps/v1"
+ 	corev1 "k8s.io/api/core/v1"
+ 	"k8s.io/apimachinery/pkg/types"
+ 	"k8s.io/client-go/kubernetes/scheme"
+@@ -263,4 +264,101 @@ var _ = Describe("ScaledObject replica-bound ownership (src/operator_patch/READM
+ 		Expect(so.Spec.Triggers).To(HaveLen(2))
+ 		Expect(so.Annotations["thesis/variant"]).To(Equal("predictive"))
+ 	})
++
++	It("keeps annotations other controllers add to the Deployment, so its own write does not re-trigger it", func() {
++		// FOUND 27/09/2026 on the measurement machine: replacing the whole
++		// annotation map removed Kubernetes' deployment.kubernetes.io/revision
++		// on every reconcile, the deployment controller re-added it, and each
++		// of those writes (a new generation, since the API server counts
++		// annotation changes) re-triggered this Owns()-watching controller:
++		// an endless reconcile loop. No deployment controller runs in
++		// envtest, so the test plays its part.
++		name := "airq-annotations"
++		fetched := microserviceFixture(name, nil)
++		broker := renderTestBroker()
++		eventStoreSvc := renderTestEventStoreService()
++		reconcileOnce := func() {
++			_, err := reconciler.renderWorkload(ctx, fetched, broker, eventStoreSvc)
++			Expect(err).NotTo(HaveOccurred())
++			Expect(k8sClient.Status().Update(ctx, fetched)).To(Succeed())
++		}
++		fetchDeployment := func() *appsv1.Deployment {
++			dep := &appsv1.Deployment{}
++			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: name, Namespace: testNamespace}, dep)).To(Succeed())
++			return dep
++		}
++
++		reconcileOnce()
++		dep := fetchDeployment()
++		dep.Annotations["deployment.kubernetes.io/revision"] = "1"
++		Expect(k8sClient.Update(ctx, dep)).To(Succeed())
++		generation := fetchDeployment().Generation
++
++		reconcileOnce()
++		reconcileOnce()
++		dep = fetchDeployment()
++		Expect(dep.Annotations).To(HaveKeyWithValue("deployment.kubernetes.io/revision", "1"),
++			"the operator removed the deployment controller's annotation")
++		Expect(dep.Generation).To(Equal(generation), "a reconcile with nothing to change must not write a new generation")
++		Expect(dep.Annotations).To(HaveKey("thesis/hypotheses"), "the operator's own annotations are still rendered")
++	})
++
++	It("holds at least one replica while switching into microservice, then restores the policy floor", func() {
++		// FOUND 27/09/2026 (thesis repo ADR-0026): with a floor of 0 and an
++		// idle queue, KEDA keeps the new Deployment at zero, so cutover (which
++		// waits for a ready replica) never happens.
++		name := "airq-switchfloor"
++		ti := twinInterfaceFixture(name, func(ti *dtdv0.TwinInterface) {
++			ti.Spec.Service.Template.Spec.Containers[0].Ports = []corev1.ContainerPort{
++				{Name: "http", ContainerPort: 8080},
++			}
++		})
++		fetched := createAndFetch(ctx, ti)
++		broker := renderTestBroker()
++		eventStoreSvc := renderTestEventStoreService()
++		reconcileOnce := func() {
++			_, err := reconciler.renderWorkload(ctx, fetched, broker, eventStoreSvc)
++			Expect(err).NotTo(HaveOccurred())
++			Expect(k8sClient.Status().Update(ctx, fetched)).To(Succeed())
++		}
++
++		By("starting serverless")
++		reconcileOnce()
++		markKnativeServiceReady(ctx, name)
++		reconcileOnce()
++		Expect(fetched.Status.ObservedExecutionMode).To(Equal(dtdv0.ExecutionModeServerless))
++
++		By("switching to microservice with the default 0-replica floor")
++		fetched.Spec.ExecutionMode = dtdv0.ExecutionModeMicroservice
++		Expect(k8sClient.Update(ctx, fetched)).To(Succeed())
++		reconcileOnce()
++		so := fetchScaledObject(ctx, name)
++		Expect(*so.Spec.MinReplicaCount).To(Equal(int32(1)), "the floor must be at least 1 until cutover")
++		Expect(*so.Spec.MaxReplicaCount).To(Equal(int32(10)))
++
++		By("cutover once the Deployment has a ready replica")
++		markDeploymentReady(ctx, name)
++		reconcileOnce()
++		Expect(fetched.Status.ObservedExecutionMode).To(Equal(dtdv0.ExecutionModeMicroservice))
++
++		By("the next reconcile restores the policy's own floor, so KEDA may scale to zero again")
++		reconcileOnce()
++		so = fetchScaledObject(ctx, name)
++		Expect(*so.Spec.MinReplicaCount).To(Equal(int32(0)))
++		Expect(*so.Spec.MaxReplicaCount).To(Equal(int32(10)))
++	})
++
++	It("never lowers a floor that is already at least one while switching", func() {
++		two, three := int32(2), int32(3)
++		lowMin, lowMax := cutoverReplicaFloor(&two, &three)
++		Expect(*lowMin).To(Equal(int32(2)))
++		Expect(*lowMax).To(Equal(int32(3)))
++		zero := int32(0)
++		raisedMin, raisedMax := cutoverReplicaFloor(&zero, &zero)
++		Expect(*raisedMin).To(Equal(int32(1)))
++		Expect(*raisedMax).To(Equal(int32(1)), "max is raised with min: KEDA rejects min > max")
++		nilMin, nilMax := cutoverReplicaFloor(nil, nil)
++		Expect(*nilMin).To(Equal(int32(1)))
++		Expect(nilMax).To(BeNil())
++	})
+ })

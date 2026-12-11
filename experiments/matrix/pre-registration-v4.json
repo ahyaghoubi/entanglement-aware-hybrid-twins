@@ -1,0 +1,150 @@
+{
+  "$comment": "REGISTERED 03/11/2026. Plan version 4 for campaign 3 (ADR-0036, ADR-0037), binding from this commit. git_sha_at_registration is the commit holding these criteria unchanged (a7329f9, ADR-0037), after the controller re-pilot on that code switched in both runs (03/11/2026) and before the first campaign 3 run; the registration commit only sets these two fields. Written after campaign 2's verdicts were read; that is disclosed in ADR-0036 and docs/campaign-3-plan.md. Margins and thresholds are v3's; v3 stays unchanged for campaign 2.",
+  "version": 4,
+  "registered_on": "03/11/2026",
+  "git_sha_at_registration": "a7329f9ead6a12d2a4ec5dd2498707f07928bc95",
+  "resamples": 10000,
+  "notes": "See docs/campaign-3-plan.md and ADR-0036. Campaigns 1, 2 and 3 are never pooled.",
+  "criteria": [
+    {
+      "id": "MC-controller-switched-v4",
+      "hypothesis": "manipulation_check",
+      "kind": "threshold",
+      "metric": "eac_switches_to_microservice",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": null,
+      "scenarios": [
+        "smart-city-1n-sustained-overload"
+      ],
+      "margin": 1.0,
+      "status": "confirmatory",
+      "rationale": "The controller must act for anything below to be about the controller. Campaign 2's controller never switched a mode, so every one of its passes was a property of serverless KTWIN (docs/bring-up-log.md, 03/11/2026). Every valid ours-rule run must show at least one switch to microservice in the EAC's own commanded-mode gauge; if one does not, every criterion that depends on this check is not testable, never pass or fail.",
+      "contrast": "ratio"
+    },
+    {
+      "id": "H5-sustained-cpu-per-event-vs-vanilla-v4",
+      "hypothesis": "H5_sustainability",
+      "kind": "superiority",
+      "metric": "twin_cpu_seconds_per_event",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-sustained-overload"
+      ],
+      "margin": 0.64,
+      "status": "confirmatory",
+      "depends_on": [
+        "MC-controller-switched-v4"
+      ],
+      "rationale": "ADR-0034's reason for the switch: under load that lasts, the always-on form serves events without Knative's per-request path, so the hybrid should spend less twin-path CPU per completed event than serverless KTWIN. Threshold is H5's registered superiority threshold (v2, v3), unchanged. Chosen after campaign 2 showed all-microservice cheaper per event than serverless in the burst scenario; that is disclosed, and the threshold is not tuned to it.",
+      "contrast": "ratio"
+    },
+    {
+      "id": "H1-sustained-latency-p95-non-inferiority-v4",
+      "hypothesis": "H1_performance",
+      "kind": "non_inferiority",
+      "metric": "e2e_latency_ms_p95",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-sustained-overload"
+      ],
+      "margin": 1.5,
+      "status": "confirmatory",
+      "contrast": "ratio",
+      "depends_on": [
+        "MC-controller-switched-v4"
+      ],
+      "rationale": "A switch is a cutover and a change of autoscaler (KEDA polls the queue); it must not cost more than H1's registered latency margin (1.5x, ADR-0017) against the arm that never switches. The reference is ktwin-vanilla rather than over-provisioned because this scenario asks what the switch costs relative to not switching."
+    },
+    {
+      "id": "H1-sustained-completion-non-inferiority-v4",
+      "hypothesis": "H1_performance",
+      "kind": "non_inferiority",
+      "metric": "completion_ratio",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-sustained-overload"
+      ],
+      "margin": 1.05,
+      "status": "confirmatory",
+      "contrast": "ratio",
+      "depends_on": [
+        "MC-controller-switched-v4"
+      ],
+      "rationale": "A cutover and a drain can lose events. H1's registered throughput margin (1.05), unchanged, on campaign 2's completion ratio."
+    },
+    {
+      "id": "H4-sustained-odte-non-inferiority-v4",
+      "hypothesis": "H4_odte",
+      "kind": "non_inferiority",
+      "metric": "odte_ge_target_fraction",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-sustained-overload"
+      ],
+      "margin": 0.02,
+      "status": "confirmatory",
+      "contrast": "difference",
+      "depends_on": [
+        "MC-controller-switched-v4"
+      ],
+      "rationale": "Switching must not cost freshness: no worse than ktwin-vanilla by more than 0.02 in the fraction of samples at or above target (the margin of v3's dropout negative control). This is non-inferiority, deliberately: campaign 2 failed H4's superiority claim against vanilla, and a scenario designed afterwards may not be used to reclaim it."
+    },
+    {
+      "id": "H5-sustained-cpu-per-event-vs-always-on-v4",
+      "hypothesis": "H5_sustainability",
+      "kind": "non_inferiority",
+      "metric": "twin_cpu_seconds_per_event",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "all-microservice",
+      "scenarios": [
+        "smart-city-1n-sustained-overload"
+      ],
+      "margin": 1.1,
+      "status": "exploratory",
+      "contrast": "ratio",
+      "rationale": "Whether the hybrid gets within H1's cost margin (1.1) of the always-on arm once it has switched. Exploratory: it runs serverless for part of every run by design."
+    },
+    {
+      "id": "EAC-revert-observed-v4",
+      "hypothesis": "H5_sustainability",
+      "kind": "threshold",
+      "metric": "eac_switches_to_serverless",
+      "direction": "higher_is_better",
+      "treatment": "ours-rule",
+      "reference": null,
+      "scenarios": [
+        "smart-city-1n-sustained-overload"
+      ],
+      "margin": 1.0,
+      "status": "exploratory",
+      "rationale": "The quiet phase (1500 s, ADR-0037) exceeds the revert dwell (600 s) with room for one dwell restart, so the controller should return the twin to serverless within the run. Exploratory: the revert also needs ODTE at target plus 0.05 headroom (1.0 at a 0.95 target), which the scenario does not control.",
+      "contrast": "ratio"
+    },
+    {
+      "id": "H5-sustained-joules-per-event-vs-vanilla-v4",
+      "hypothesis": "H5_sustainability",
+      "kind": "superiority",
+      "metric": "joules_per_event",
+      "direction": "lower_is_better",
+      "treatment": "ours-rule",
+      "reference": "ktwin-vanilla",
+      "scenarios": [
+        "smart-city-1n-sustained-overload"
+      ],
+      "margin": 0.56,
+      "status": "exploratory",
+      "rationale": "Energy companion to the CPU criterion, at v3's exploratory joules threshold (0.56).",
+      "contrast": "ratio"
+    }
+  ]
+}

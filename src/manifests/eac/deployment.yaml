@@ -1,0 +1,123 @@
+# EAC (Entanglement-Aware Controller) Deployment. Single replica: ADR-0013
+# Consequences -- "the EAC is a periodic poller, single-replica ... Leader
+# election is unnecessary at one replica and is named as future work if the
+# controller is ever run HA." No controller-runtime leader-election
+# machinery exists in src/eac (ADR-0013 item 2), so running >1 replica here
+# would have every replica independently patch the same objects on the same
+# tick -- not a scale-out path today.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eac
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: eac
+    app.kubernetes.io/part-of: ktwin-operator
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: eac
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: eac
+    spec:
+      serviceAccountName: eac
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: eac
+          # Built and deployed against the real cluster 03-04/09/2026 from
+          # the repo-root Dockerfile (`docker build --build-arg
+          # PACKAGE=eac`), same dev.local convention as
+          # ../collector/deployment.yaml -- see that file's own comment and
+          # docs/bring-up-log.md. Still needs a real registry
+          # (ghcr.io/<real-owner>/thesis-eac) for anything beyond laptop
+          # bring-up.
+          image: dev.local/ktwin-thesis/eac:0.1.0
+          # `--dry-run` REMOVED 04/09/2026, with the author's explicit sign-off
+          # (this is the real-cluster milestone this repository calls "EAC
+          # live, closing the loop", M2, docs/bring-up-log.md) -- verified safe
+          # first, not assumed: eac/analyse.py::_staleness returns
+          # stale=True whenever obs.odte.value is None, and
+          # eac/plan.py::plan's very first check (before any rule) is `if
+          # assessment is None or assessment.stale: return NoAction(...)`.
+          # Since Prometheus is not deployed on this cluster at all
+          # (docs/bring-up-log.md), every ODTE query fails and every
+          # interface is stale on every tick, so this flag change has ZERO
+          # behavioural effect today -- the EAC still only ever produces
+          # NoAction, dry-run or not. This *arms* the EAC for a real action
+          # to fire the moment real ODTE data exists (Prometheus deployed,
+          # the collector scraped, real events flowing); it does not yet
+          # constitute M2's own verification bar ("did the right action
+          # fire, in the right order, with the right reason?") -- that
+          # still needs real data flowing through to observe. Re-verify
+          # this comment's own staleness-gate claim before trusting it once
+          # Prometheus exists and something might actually fire.
+          args: ["-m", "eac", "--config", "/etc/eac/config.json", "--port", "8081"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http-metrics
+              containerPort: 8081
+          env:
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            # The RabbitMQ management API authenticates with HTTP Basic, not a
+            # bearer token, so the EAC needs a username/password pair. They are
+            # injected from a Secret and referenced by variable NAME in the
+            # ConfigMap (`rabbitmq.username_env` / `password_env`), so no
+            # credential is ever stored in the ConfigMap itself. The Secret is
+            # the RabbitMQ Cluster Operator's own `rabbitmq-default-user`, the
+            # one operator patch 0003's TriggerAuthentication already uses.
+            # FOUND 04/10/2026: this named `ktwin-rabbitmq-management-conn`,
+            # which never existed (the same mistake fixed in the operator on
+            # 04/09/2026), and `optional: true` let the pod start with empty
+            # credentials, so every queue query in campaign 1 returned 401 and
+            # the load signal was missing throughout. No longer optional: a
+            # missing Secret now stops the pod at start-up instead.
+            - name: RABBITMQ_MANAGEMENT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-default-user
+                  key: username
+            - name: RABBITMQ_MANAGEMENT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-default-user
+                  key: password
+          volumeMounts:
+            - name: config
+              mountPath: /etc/eac
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "250m"
+              memory: "128Mi"
+      volumes:
+        - name: config
+          configMap:
+            name: eac-config

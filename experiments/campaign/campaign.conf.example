@@ -1,0 +1,18 @@
+# /etc/thesis-campaign.conf -- read by experiments/campaign/resume.py.
+# Paths relative to the repository root (the service's working directory).
+MATRIX=experiments/matrix/run-matrix.json
+SYSTEMS=experiments/matrix/systems.json
+SCENARIOS=experiments/matrix/scenarios.json
+SCENARIOS_DIR=experiments/scenarios
+COLLECTION_CONFIG=src/manifests/overlays/ours-rule/collection-config.json
+SEED=<campaign seed>
+OUT=/home/softwarelab/work/campaign/runs
+KUBECONFIG=/home/softwarelab/.kube/config
+CONTEXT=k3d-ktwin-thesis
+OUTAGE_SCHEDULE=/etc/thesis-outages.conf
+DRAIN_TIMEOUT=600
+READY_TIMEOUT=1800
+WARMUP_SECONDS=120
+# 1: once the base plan is complete, run adaptive repetition rounds until
+# every confirmatory cell is settled (campaign/adaptive.py, ADR-0027).
+ADAPTIVE=0

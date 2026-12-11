@@ -1,0 +1,302 @@
+diff --git a/api/dtd/v0/twininterface_types.go b/api/dtd/v0/twininterface_types.go
+index 58bbbcd..e0b4355 100644
+--- a/api/dtd/v0/twininterface_types.go
++++ b/api/dtd/v0/twininterface_types.go
+@@ -275,6 +275,22 @@ type TwinInterfaceService struct {
+ 	// limits, each container keeps the resources template declares.
+ 	// +optional
+ 	Resources *corev1.ResourceRequirements `json:"resources,omitempty"`
++
++	// Thesis fork, 07/11/2026 (src/operator_patch/README.md Sec 15,
++	// ADR-0040 Decision 1). PriorityClassName: rendered as the pod spec's
++	// priorityClassName in both execution modes (the Knative revision
++	// template and the microservice Deployment's pod template). Campaign 4
++	// scopes its CPU ResourceQuota to one PriorityClass, so that the
++	// budget counts twin pods and nothing else in the namespace. A plain
++	// string next to Resources for the same reason Resources is here: the
++	// overlays' merge patches cannot reach into template.spec without
++	// re-stating the containers list. Unset or empty: nothing is rendered
++	// and the pods get the cluster's default priority, as before. The
++	// serverless form also needs Knative's
++	// kubernetes.podspec-priorityclassname feature flag (config-features),
++	// or Knative's webhook rejects the field.
++	// +optional
++	PriorityClassName string `json:"priorityClassName,omitempty"`
+ }
+ 
+ // KNative Pod Auto Scaler Settings
+diff --git a/config/crd/bases/dtd.ktwin_twininterfaces.yaml b/config/crd/bases/dtd.ktwin_twininterfaces.yaml
+index cd30ab6..4ccf04c 100644
+--- a/config/crd/bases/dtd.ktwin_twininterfaces.yaml
++++ b/config/crd/bases/dtd.ktwin_twininterfaces.yaml
+@@ -507,6 +507,22 @@ spec:
+                       targetUtilizationPercentage:
+                         type: integer
+                     type: object
++                  priorityClassName:
++                    description: |-
++                      Thesis fork, 07/11/2026 (src/operator_patch/README.md Sec 15,
++                      ADR-0040 Decision 1). PriorityClassName: rendered as the pod spec's
++                      priorityClassName in both execution modes (the Knative revision
++                      template and the microservice Deployment's pod template). Campaign 4
++                      scopes its CPU ResourceQuota to one PriorityClass, so that the
++                      budget counts twin pods and nothing else in the namespace. A plain
++                      string next to Resources for the same reason Resources is here: the
++                      overlays' merge patches cannot reach into template.spec without
++                      re-stating the containers list. Unset or empty: nothing is rendered
++                      and the pods get the cluster's default priority, as before. The
++                      serverless form also needs Knative's
++                      kubernetes.podspec-priorityclassname feature flag (config-features),
++                      or Knative's webhook rejects the field.
++                    type: string
+                   resources:
+                     description: |-
+                       Resources: CPU/memory requests and limits applied, whole, to every
+diff --git a/internal/controller/dtd/twininterface_priorityclass_test.go b/internal/controller/dtd/twininterface_priorityclass_test.go
+new file mode 100644
+index 0000000..82197e2
+--- /dev/null
++++ b/internal/controller/dtd/twininterface_priorityclass_test.go
+@@ -0,0 +1,137 @@
++/*
++Copyright 2023.
++
++Licensed under the Apache License, Version 2.0 (the "License");
++you may not use this file except in compliance with the License.
++You may obtain a copy of the License at
++
++    http://www.apache.org/licenses/LICENSE-2.0
++
++Unless required by applicable law or agreed to in writing, software
++distributed under the License is distributed on an "AS IS" BASIS,
++WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++See the License for the specific language governing permissions and
++limitations under the License.
++*/
++
++package dtd
++
++// Envtest specs for thesis repo src/operator_patch/README.md Sec 15
++// (07/11/2026, ADR-0040 Decision 1): spec.service.priorityClassName in both
++// execution forms. What envtest cannot show: it runs no Knative webhook, so
++// that Knative accepts the field only with the
++// kubernetes.podspec-priorityclassname feature flag is not tested here, and
++// no scheduler or quota admission, so a ResourceQuota scoped to the class is
++// not exercised either.
++
++import (
++	"context"
++
++	. "github.com/onsi/ginkgo/v2"
++	. "github.com/onsi/gomega"
++
++	appsv1 "k8s.io/api/apps/v1"
++	corev1 "k8s.io/api/core/v1"
++	"k8s.io/apimachinery/pkg/types"
++	"k8s.io/client-go/kubernetes/scheme"
++	servingv1 "knative.dev/serving/pkg/apis/serving/v1"
++
++	dtdv0 "github.com/Open-Digital-Twin/ktwin-operator/api/dtd/v0"
++	twinevent "github.com/Open-Digital-Twin/ktwin-operator/pkg/event"
++	twinservice "github.com/Open-Digital-Twin/ktwin-operator/pkg/service"
++)
++
++var _ = Describe("Twin pod priority class (src/operator_patch/README.md Sec 15)", func() {
++	ctx := context.Background()
++	var reconciler *TwinInterfaceReconciler
++	var svc twinservice.TwinService
++
++	BeforeEach(func() {
++		ensureTestNamespace(ctx)
++		svc = twinservice.NewTwinService()
++		reconciler = &TwinInterfaceReconciler{
++			Client:      k8sClient,
++			Scheme:      scheme.Scheme,
++			TwinService: svc,
++			TwinEvent:   twinevent.NewTwinEvent(),
++		}
++	})
++
++	withPort := func(ti *dtdv0.TwinInterface) {
++		ti.Spec.Service.Template.Spec.Containers[0].Ports = []corev1.ContainerPort{
++			{Name: "http", ContainerPort: 8080},
++		}
++	}
++	paramsFor := func(ti *dtdv0.TwinInterface) twinservice.TwinServiceParameters {
++		return twinservice.TwinServiceParameters{
++			TwinInterface:     ti,
++			Broker:            renderTestBroker(),
++			EventStoreService: renderTestEventStoreService(),
++		}
++	}
++
++	It("keeps spec.service.priorityClassName through the API server and renders it into both forms", func() {
++		fetched := createAndFetch(ctx, twinInterfaceFixture("airq-prio-both", func(ti *dtdv0.TwinInterface) {
++			withPort(ti)
++			ti.Spec.Service.PriorityClassName = "ktwin-twin"
++		}))
++
++		By("the CRD's structural schema did not prune the new field")
++		Expect(fetched.Spec.Service.PriorityClassName).To(Equal("ktwin-twin"))
++
++		params := paramsFor(fetched)
++		Expect(svc.GetService(params).Spec.Template.Spec.PriorityClassName).To(Equal("ktwin-twin"))
++		Expect(svc.GetMicroserviceDeployment(params).Spec.Template.Spec.PriorityClassName).To(Equal("ktwin-twin"))
++	})
++
++	It("renders no priority class in either form when the field is unset", func() {
++		fetched := createAndFetch(ctx, twinInterfaceFixture("airq-prio-unset", withPort))
++		Expect(fetched.Spec.Service.PriorityClassName).To(BeEmpty())
++
++		params := paramsFor(fetched)
++		Expect(svc.GetService(params).Spec.Template.Spec.PriorityClassName).To(BeEmpty())
++		Expect(svc.GetMicroserviceDeployment(params).Spec.Template.Spec.PriorityClassName).To(BeEmpty())
++	})
++
++	It("carries setting and clearing the priority class into an existing workload in both forms", func() {
++		broker := renderTestBroker()
++		eventStoreSvc := renderTestEventStoreService()
++
++		for _, mode := range []dtdv0.ExecutionMode{dtdv0.ExecutionModeServerless, dtdv0.ExecutionModeMicroservice} {
++			name := "airq-prio-" + string(mode)
++			fetched := createAndFetch(ctx, twinInterfaceFixture(name, func(ti *dtdv0.TwinInterface) {
++				withPort(ti)
++				ti.Spec.ExecutionMode = mode
++			}))
++
++			livePriorityClass := func() string {
++				if mode == dtdv0.ExecutionModeServerless {
++					ksvc := &servingv1.Service{}
++					Expect(k8sClient.Get(ctx, types.NamespacedName{Name: name, Namespace: testNamespace}, ksvc)).To(Succeed())
++					return ksvc.Spec.Template.Spec.PriorityClassName
++				}
++				deployment := &appsv1.Deployment{}
++				Expect(k8sClient.Get(ctx, types.NamespacedName{Name: name, Namespace: testNamespace}, deployment)).To(Succeed())
++				return deployment.Spec.Template.Spec.PriorityClassName
++			}
++			setAndRender := func(value string) {
++				fetched = refetchTwinInterface(ctx, name)
++				fetched.Spec.Service.PriorityClassName = value
++				Expect(k8sClient.Update(ctx, fetched)).To(Succeed())
++				fetched = refetchTwinInterface(ctx, name)
++				_, err := reconciler.renderWorkload(ctx, fetched, broker, eventStoreSvc)
++				Expect(err).NotTo(HaveOccurred())
++			}
++
++			_, err := reconciler.renderWorkload(ctx, fetched, broker, eventStoreSvc)
++			Expect(err).NotTo(HaveOccurred())
++			Expect(livePriorityClass()).To(BeEmpty(), "%s: first render", mode)
++
++			setAndRender("ktwin-twin")
++			Expect(livePriorityClass()).To(Equal("ktwin-twin"), "%s: setting did not reach the live workload", mode)
++
++			setAndRender("")
++			Expect(livePriorityClass()).To(BeEmpty(), "%s: clearing did not reach the live workload", mode)
++		}
++	})
++})
+diff --git a/pkg/service/priorityclass_test.go b/pkg/service/priorityclass_test.go
+new file mode 100644
+index 0000000..3084a03
+--- /dev/null
++++ b/pkg/service/priorityclass_test.go
+@@ -0,0 +1,38 @@
++package service
++
++// Patch 0010 unit tests (thesis repo src/operator_patch/README.md Sec 15).
++
++import (
++	"testing"
++
++	"github.com/stretchr/testify/assert"
++
++	dtdv0 "github.com/Open-Digital-Twin/ktwin-operator/api/dtd/v0"
++)
++
++func TestTwinPriorityClassName(t *testing.T) {
++	assert.Equal(t, "", twinPriorityClassName(&dtdv0.TwinInterface{}), "no spec.service")
++	ti := &dtdv0.TwinInterface{}
++	ti.Spec.Service = &dtdv0.TwinInterfaceService{}
++	assert.Equal(t, "", twinPriorityClassName(ti), "unset")
++	ti.Spec.Service.PriorityClassName = "ktwin-twin"
++	assert.Equal(t, "ktwin-twin", twinPriorityClassName(ti))
++}
++
++// renderServerless only sends an Update when CompareTwinService says the
++// stored Knative Service differs, so a priority class change must count.
++func TestCompareTwinService_PriorityClassChangeIsAChange(t *testing.T) {
++	svc := &twinService{}
++	current := knativeServiceWithCPU("250m")
++	desired := knativeServiceWithCPU("250m")
++	assert.True(t, svc.CompareTwinService(current, desired))
++
++	desired.Spec.Template.Spec.PriorityClassName = "ktwin-twin"
++	assert.False(t, svc.CompareTwinService(current, desired), "set")
++
++	current.Spec.Template.Spec.PriorityClassName = "ktwin-twin"
++	assert.True(t, svc.CompareTwinService(current, desired), "same")
++
++	desired.Spec.Template.Spec.PriorityClassName = ""
++	assert.False(t, svc.CompareTwinService(current, desired), "cleared")
++}
+diff --git a/pkg/service/service.go b/pkg/service/service.go
+index cf339e8..aef8e08 100644
+--- a/pkg/service/service.go
++++ b/pkg/service/service.go
+@@ -282,6 +282,19 @@ func twinContainerResources(twinInterface *dtdv0.TwinInterface) *corev1.Resource
+ 	return resources
+ }
+ 
++// twinPriorityClassName returns spec.service.priorityClassName, or "" when
++// unset. ADDED 07/11/2026 (thesis repo src/operator_patch/README.md Sec 15,
++// ADR-0040 Decision 1): campaign 4's CPU budget is a ResourceQuota scoped to
++// the PriorityClass this names, so both forms must carry it, from this one
++// function, or one form's pods would sit outside the budget the other form's
++// pods are counted against.
++func twinPriorityClassName(twinInterface *dtdv0.TwinInterface) string {
++	if twinInterface.Spec.Service == nil {
++		return ""
++	}
++	return twinInterface.Spec.Service.PriorityClassName
++}
++
+ // getAutoScalingAnnotations: `class` is always set (Knative's only built-in
+ // autoscaler; ADR-0004 item 3 -- serverless mode is realised by the KPA,
+ // never HPA/KEDA, so mixing the two on the same object is never done). The
+@@ -373,7 +386,11 @@ func (t *twinService) GetService(twinServiceParameters TwinServiceParameters) *k
+ 							// envtest, which runs no admission webhooks;
+ 							// see docs/bring-up-log.md.
+ 							NodeSelector: placementNodeSelector(twinInterface),
+-							Containers:   containers,
++							// Patch 0010: needs Knative's
++							// kubernetes.podspec-priorityclassname flag;
++							// "" is omitted on the wire.
++							PriorityClassName: twinPriorityClassName(twinInterface),
++							Containers:        containers,
+ 						},
+ 					},
+ 				},
+@@ -399,6 +416,15 @@ func (t *twinService) CompareTwinService(currentService *kserving.Service, newSe
+ 		return false
+ 	}
+ 
++	// Patch 0010: without this, setting or clearing
++	// spec.service.priorityClassName on an existing serverless Twin
++	// Interface would never reach its Knative Service, since only
++	// annotations and containers were compared.
++	if newService.Spec.ConfigurationSpec.Template.Spec.PriorityClassName !=
++		currentService.Spec.ConfigurationSpec.Template.Spec.PriorityClassName {
++		return false
++	}
++
+ 	newContainers := newService.Spec.ConfigurationSpec.Template.Spec.Containers
+ 	currentContainers := currentService.Spec.ConfigurationSpec.Template.Spec.Containers
+ 
+@@ -501,6 +527,7 @@ func (t *twinService) GetMicroserviceDeployment(twinServiceParameters TwinServic
+ 				},
+ 				Spec: corev1.PodSpec{
+ 					NodeSelector:                  placementNodeSelector(twinInterface),
++					PriorityClassName:             twinPriorityClassName(twinInterface),
+ 					SecurityContext:               baselinePodSecurityContext(),
+ 					TerminationGracePeriodSeconds: &terminationGracePeriod,
+ 					Containers:                    containers,

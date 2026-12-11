@@ -1,0 +1,113 @@
+# Scrape the kubelet's cAdvisor endpoint, for container CPU and memory.
+#
+# WHY THIS IS REQUIRED, not optional: `container_cpu_usage_seconds_total`
+# is the source of BOTH of the campaign's resource metrics --
+# docs/evaluation.md H1's cost proxy (pod-seconds) and H5's *primary*
+# sustainability metric (CPU-seconds per processed event). Without it,
+# RQ5 has no data at all and RQ2's cost comparison has no denominator.
+# Until 12/09/2026 this cluster scraped nothing but the ODTE Collector and
+# the forecaster, so neither metric had ever existed here.
+#
+# ## Why an additionalScrapeConfigs Secret rather than a ServiceMonitor
+#
+# A ServiceMonitor selects a Service, and the kubelet has none: the
+# conventional fix is prometheus-operator's `--kubelet-service` flag,
+# which makes the *operator* synthesise a `kube-system/kubelet` Service
+# and keep its Endpoints in step with the node list. That would mean
+# editing the upstream operator Deployment this repository applied
+# verbatim from its own release bundle, which is a heavier and less
+# reversible change than adding a scrape job. A `role: node` service
+# discovery needs no Service at all and is self-contained in one Secret.
+#
+# The Secret holds no credential -- it is a scrape config, and the
+# credential it *uses* is the Prometheus pod's own projected service
+# account token, read from the standard in-pod path. It is a Secret rather
+# than a ConfigMap only because `spec.additionalScrapeConfigs` takes a
+# SecretKeySelector; src/manifests/README.md's "nothing in this directory
+# contains a credential" still holds.
+#
+# ## Wiring
+#
+# prometheus.yaml references this as:
+#
+#   spec:
+#     additionalScrapeConfigs:
+#       name: prometheus-additional-scrape-configs
+#       key: additional-scrape-configs.yaml
+#
+# and rbac.yaml grants the three node permissions service discovery and
+# the proxy path need (`nodes`, `nodes/metrics`, `nodes/proxy`) plus the
+# `/metrics` non-resource URL. Applying this file without that RBAC
+# produces 401s on every node, which Prometheus reports as a down target
+# rather than as an error -- check `up{job="kubelet-cadvisor"}` after
+# applying, not just that the pod restarted.
+#
+# `insecureSkipVerify: true` on the kubelet's own serving certificate: k3s
+# issues the kubelet a certificate signed by its own CA for the node's
+# hostname, and Prometheus reaches it by node IP. Verifying it properly
+# needs the k3s CA bundle mounted and a `server_name` per node; on a
+# single-tenant local bring-up cluster that is cost without benefit.
+# REVERSAL TRIGGER: on the measurement machine, or any cluster that is not
+# single-tenant, mount the cluster CA and drop this flag -- a scrape that
+# silently accepts any certificate is not something to carry into a shared
+# environment out of habit.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: prometheus-additional-scrape-configs
+  namespace: ktwin
+  labels:
+    app.kubernetes.io/name: prometheus
+stringData:
+  additional-scrape-configs.yaml: |
+    - job_name: kubelet-cadvisor
+      scheme: https
+      metrics_path: /metrics/cadvisor
+      scrape_interval: 15s
+      authorization:
+        type: Bearer
+        credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+      tls_config:
+        insecure_skip_verify: true
+      kubernetes_sd_configs:
+        - role: node
+      relabel_configs:
+        # `role: node` addresses default to the API server proxy path; the
+        # kubelet's own 10250 port is reached directly instead, which is
+        # both faster and does not put scrape traffic through the API
+        # server on a machine where the API server is also the SUT's
+        # control plane.
+        - source_labels: [__meta_kubernetes_node_address_InternalIP]
+          target_label: __address__
+          replacement: $1:10250
+        - source_labels: [__meta_kubernetes_node_name]
+          target_label: node
+      metric_relabel_configs:
+        # cAdvisor emits one series per cgroup level; only the per-container
+        # ones carry a container name, and the rest would double-count a
+        # namespace's CPU when summed. Dropping them here rather than in
+        # every PromQL query is what keeps
+        # experiments/harness/live.py's `sut_cpu_seconds` query a plain sum.
+        - source_labels: [container]
+          regex: ""
+          action: drop
+        - source_labels: [__name__]
+          regex: "container_(cpu_usage_seconds_total|memory_working_set_bytes|cpu_cfs_throttled_seconds_total|spec_cpu_quota)"
+          action: keep
+    - job_name: kubelet
+      scheme: https
+      metrics_path: /metrics
+      scrape_interval: 30s
+      authorization:
+        type: Bearer
+        credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+      tls_config:
+        insecure_skip_verify: true
+      kubernetes_sd_configs:
+        - role: node
+      relabel_configs:
+        - source_labels: [__meta_kubernetes_node_address_InternalIP]
+          target_label: __address__
+          replacement: $1:10250
+        - source_labels: [__meta_kubernetes_node_name]
+          target_label: node

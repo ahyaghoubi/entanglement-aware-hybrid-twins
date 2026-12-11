@@ -1,0 +1,191 @@
+# A kustomize JSON6902 patch that grafts the thesis's new fields onto the
+# REAL upstream Twin Interface CRD
+# (github.com/Open-Digital-Twin/ktwin-operator, path
+# config/crd/bases/dtd.ktwin_twininterfaces.yaml) -- use this instead of
+# twininterface-crd-standalone.yaml when the upstream base CRD is present
+# and must keep its existing DTDL-derived schema
+# (spec.id/.properties/.commands/.relationships/.telemetries/.eventStore/
+# .service etc.) -- see src/manifests/README.md "Which CRD file to use when".
+#
+# CORRECTED 03/09/2026, against a real kustomize binary for the first time:
+# this file used to be a strategicMerge-shaped CustomResourceDefinition
+# fragment (a plain object with apiVersion/kind/metadata/spec). Rendering it
+# with `kubectl kustomize` against the real base CRD proved the documented
+# risk in this file's own previous header comment was real, not
+# theoretical: kustomize's strategic-merge for CRDs REPLACES the entire
+# `properties.spec.properties` map with this patch's version instead of
+# adding to it, silently dropping every existing DTDL field (id,
+# relationships, service, ...). Confirmed by rendering both ways and
+# diffing the output -- see docs/bring-up-log.md's CRD-extension entry for
+# the full story, including that this was caught by a dry render (`kubectl
+# kustomize`, no cluster involved) before it ever touched a live CRD.
+# JSON6902 `add` on an object member correctly adds a sibling instead of
+# replacing the parent, which is what this file now is.
+#
+# Wiring (verified against a real `kubectl kustomize config/crd` render,
+#03/09/2026 -- previously untested, "no kustomize binary in this
+# environment"):
+#   # config/crd/kustomization.yaml
+#   resources:
+#     - bases/dtd.ktwin_twininterfaces.yaml
+#     - ...
+#   patches:
+#     - path: twininterface-crd-patch.yaml
+#       target:
+#         group: apiextensions.k8s.io
+#         version: v1
+#         kind: CustomResourceDefinition
+#         name: twininterfaces.dtd.ktwin
+#
+# IMPORTANT for whoever implements the executionMode Go change next: this
+# patch alone is not enough to make a field "stick" on a real cluster. The
+# existing TwinInterfaceReconciler updates every TwinInterface object it
+# reconciles (finalizers, status, or both) using its own typed Go struct,
+# which does not yet have an ExecutionMode field -- so on the very next
+# reconcile after any create/update, re-serializing that struct back to the
+# API server silently drops the new field from the request, and the API
+# server re-applies the schema default. Verified directly: created a
+# TwinInterface with `executionMode: microservice`, the operator's own log
+# showed it reconciling that object within the same second, and the stored
+# spec came back `executionMode: serverless` (generation 2, not 1, on a
+# freshly created object -- the tell). The Go struct must gain the new
+# fields before or alongside the rendering logic, not after, or every
+# explicit user value will be silently overwritten on the first reconcile
+# tick. See src/operator_patch/README.md.
+- op: add
+  path: /spec/versions/0/schema/openAPIV3Schema/properties/spec/properties/executionMode
+  value:
+    type: string
+    enum: ["serverless", "microservice", "auto"]
+    default: serverless
+- op: add
+  path: /spec/versions/0/schema/openAPIV3Schema/properties/spec/properties/drainGracePeriodSeconds
+  # ADDED 04/09/2026 alongside the operator's own Sec 3 steps 5-6
+  # implementation (src/operator_patch/README.md Sec 7's own flagged P1
+  # decision): the bounded-grace-period drain strategy needs a duration to
+  # wait between cutover and deleting the old form. Unset uses the
+  # operator's own DefaultDrainGracePeriodSeconds -- a placeholder, NOT a
+  # measured dispatcher p99 (docs/decisions/ADR-0015-where-the-campaign-runs.md: no Linux x86-64
+  # measurement machine has been available yet); override this once a real
+  # p99 is measured.
+  value:
+    type: integer
+    format: int32
+    minimum: 0
+- op: add
+  path: /spec/versions/0/schema/openAPIV3Schema/properties/spec/properties/scalingPolicy
+  # ADDED 12/09/2026, while building the campaign's system overlays
+  # (src/manifests/overlays/). src/manifests/render/ has specified three
+  # KEDA ScaledObject variants since before the operator fork existed --
+  # the reactive queue-length one, the ExpectedQueueConsumptionTime
+  # "reactive-strongest" baseline (docs/evaluation.md Baselines #5) and the
+  # forecast/predictive one -- all sharing one object name, because they
+  # are alternate renderings of one logical object and never simultaneous.
+  # The operator could only render the first, and there was no field to ask
+  # for either other one, so the `keda-reactive-strongest` and
+  # `ours-predictive` arms of experiments/matrix/systems.json had no way to
+  # be deployed at all: a second ScaledObject applied by hand alongside the
+  # operator's own would mean two KEDA-owned HPAs on one Deployment, which
+  # ADR-0004 forbids outright.
+  #
+  # NOT an EAC-writable field: it selects which comparison arm a deployment
+  # *is*, fixed for the duration of a run by the overlay, not a control
+  # action. eac/plan.py emits no action that touches it.
+  value:
+    type: string
+    enum: ["queue-length", "drain-time", "forecast"]
+    default: queue-length
+- op: add
+  path: /spec/versions/0/schema/openAPIV3Schema/properties/spec/properties/odteTargets
+  value:
+    type: object
+    properties:
+      odteTarget:
+        type: number
+        minimum: 0
+        exclusiveMinimum: true
+        maximum: 1
+      desiredTimelinessSeconds:
+        type: number
+        minimum: 0
+        exclusiveMinimum: true
+    required: ["odteTarget", "desiredTimelinessSeconds"]
+- op: add
+  path: /spec/versions/0/schema/openAPIV3Schema/properties/spec/properties/placementPolicy
+  value:
+    type: object
+    properties:
+      tier:
+        type: string
+        enum: ["cloud", "edge"]
+        default: cloud
+      latencyCritical:
+        type: boolean
+        default: false
+    x-kubernetes-validations:
+      - rule: "self.tier != 'edge' || self.latencyCritical == true"
+        message: >-
+          placementPolicy.tier may only be 'edge' when latencyCritical is
+          true (eac/plan.py's _rule_placement_edge never places a
+          non-latency-critical interface at the edge)
+- op: add
+  path: /spec/versions/0/schema/openAPIV3Schema/properties/status/properties/observedExecutionMode
+  value:
+    type: string
+    enum: ["serverless", "microservice"]
+- op: add
+  path: /spec/versions/0/schema/openAPIV3Schema/properties/status/properties/drainMode
+  # ADDED 04/09/2026: the execution mode whose objects are still pending
+  # removal after a mode switch (Sec 3 steps 5-6) -- empty when no drain is
+  # pending. Same enum and same reason as observedExecutionMode: never
+  # "auto", since something concrete is always either running or draining.
+  value:
+    type: string
+    enum: ["serverless", "microservice"]
+- op: add
+  path: /spec/versions/0/schema/openAPIV3Schema/properties/status/properties/lastModeSwitchTime
+  value:
+    type: string
+    format: date-time
+- op: add
+  path: /spec/versions/0/schema/openAPIV3Schema/properties/status/properties/conditions
+  # RECONCILED 03/09/2026 against a real `controller-gen crd` render of the
+  # Go struct in src/operator_patch/README.md Sec 1 (Conditions
+  # []metav1.Condition, the standard kubebuilder pattern): this fragment
+  # used to be a hand-approximated Condition schema requiring only
+  # ["type", "status"]. controller-gen's actual output for
+  # k8s.io/apimachinery/pkg/apis/meta/v1.Condition is stricter -- all five
+  # fields required, plus the length/pattern constraints below -- so this
+  # fragment is now that real schema, not a simplification of it, to avoid
+  # the live cluster's applied CRD accepting objects the real Go type could
+  # never produce.
+  value:
+    type: array
+    x-kubernetes-list-type: map
+    x-kubernetes-list-map-keys: ["type"]
+    items:
+      type: object
+      required: ["lastTransitionTime", "message", "reason", "status", "type"]
+      properties:
+        type:
+          type: string
+          maxLength: 316
+          pattern: "^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$"
+        status:
+          type: string
+          enum: ["True", "False", "Unknown"]
+        observedGeneration:
+          type: integer
+          format: int64
+          minimum: 0
+        lastTransitionTime:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          pattern: "^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$"
+        message:
+          type: string
+          maxLength: 32768
