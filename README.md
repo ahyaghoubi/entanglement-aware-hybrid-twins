@@ -83,8 +83,9 @@ development repository, which is available to reviewers on request.
 
 ### Run records
 
-The run records are not stored in git. They will be archived on Zenodo with a
-DOI. Each campaign's records are analysed under that campaign's own plan, which
+The run records are not stored in git. They are archived on Zenodo at
+[10.5281/zenodo.25301776](https://doi.org/10.5281/zenodo.25301776).
+Each campaign's records are analysed under that campaign's own plan, which
 regenerates its comparison tables and `verdicts.md`:
 
 ```bash
@@ -134,8 +135,9 @@ brought up and every defect found along the way.
 ## Citing
 
 If you use this software, please cite it using the metadata in
-[`CITATION.cff`](CITATION.cff). A citation for the paper will be added once it
-is published.
+[`CITATION.cff`](CITATION.cff). Version 1.0.0 is archived on Zenodo at
+[10.5281/zenodo.25301704](https://doi.org/10.5281/zenodo.25301704).
+A citation for the paper will be added once it is published.
 
 ## Licence
 
