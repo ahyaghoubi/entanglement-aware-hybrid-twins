@@ -15,8 +15,8 @@ authors:
     given-names: Amirhossein
   - family-names: Yousef Sanati
     given-names: Morteza
-version: 1.0.0
-doi: 10.5281/zenodo.25301704
+version: 1.0.1
+doi: 10.5281/zenodo.25408897
 license: Apache-2.0
 repository-code: "https://github.com/ahyaghoubi/entanglement-aware-hybrid-twins"
 keywords:

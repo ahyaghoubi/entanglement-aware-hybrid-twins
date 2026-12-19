@@ -145,8 +145,11 @@ brought up and every defect found along the way.
 ## Citing
 
 If you use this software, please cite it using the metadata in
-[`CITATION.cff`](CITATION.cff). Version 1.0.0 is archived on Zenodo at
-[10.5281/zenodo.25301704](https://doi.org/10.5281/zenodo.25301704).
+[`CITATION.cff`](CITATION.cff). Version 1.0.1 is archived on Zenodo at
+[10.5281/zenodo.25408897](https://doi.org/10.5281/zenodo.25408897); it adds the
+campaign 4 robustness check to version 1.0.0
+([10.5281/zenodo.25301704](https://doi.org/10.5281/zenodo.25301704)) and
+changes nothing else.
 A citation for the paper will be added once it is published.
 
 ## Licence
