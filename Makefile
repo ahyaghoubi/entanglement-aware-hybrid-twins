@@ -17,7 +17,7 @@ PLAN ?= experiments/matrix/pre-registration.json
 
 .DEFAULT_GOAL := help
 .PHONY: help deps test test-src test-experiments validate odte-validate \
-        forecast-backtest dryrun preflight analyse repetitions clean \
+        forecast-backtest dryrun preflight analyse robustness repetitions clean \
         cluster-up cluster-down
 
 help: ## Show this help
@@ -57,6 +57,11 @@ preflight: ## Run the machine-state preflight checks and print the JSON report
 analyse: ## Build comparison tables and verdicts; RUNS=dir OUT=dir PLAN=plan.json
 	PYTHONPATH=experiments $(PYTHON) -m analysis \
 		--runs $(RUNS) --out $(OUT) --pre-registration $(PLAN)
+
+robustness: ## Campaign 4 verdicts under a block bootstrap and Bonferroni, plus per-arm spread (exploratory); RUNS=dir
+	PYTHONPATH=experiments $(PYTHON) -m analysis.robustness \
+		--runs $(RUNS) --plan experiments/matrix/pre-registration-v5.json \
+		--out $(OUT)/robustness.md
 
 repetitions: ## Which cells need more runs under the adaptive rule (ADR-0027); RUNS=dir
 	PYTHONPATH=experiments $(PYTHON) -m analysis.repetitions --runs $(RUNS)

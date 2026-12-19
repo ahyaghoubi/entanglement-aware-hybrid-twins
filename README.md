@@ -101,6 +101,16 @@ make analyse RUNS=experiments/runs/campaign-seed07112026 \
 | 3 | `campaign-seed03112026` | `experiments/matrix/pre-registration-v4.json` |
 | 4 | `campaign-seed07112026` | `experiments/matrix/pre-registration-v5.json` |
 
+For campaign 4, an exploratory check re-decides every comparative criterion
+with a block bootstrap (resampling whole ABBA blocks) and with a Bonferroni
+correction over the eight confirmatory criteria, and reports each arm's
+quartiles and range. No verdict changes:
+
+```bash
+make robustness RUNS=experiments/runs/campaign-seed07112026 \
+                OUT=experiments/results/campaign-seed07112026
+```
+
 ## Integrity rules
 
 These rules govern the code and the documents in this repository.
